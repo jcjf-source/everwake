@@ -26,7 +26,7 @@ export const HULL_TRAITS=[
   'Bow weapons deal +3 and shed 6 extra Wake on hit.',
   'Broadside deals +3 damage. Five crew in a squall.',
   'Start each turn with 4 guard. The fleet’s strongest hull.',
-  'Five crew. Each loud shot makes 10 less Wake, down to 3.',
+  'Five crew. Start each turn with 2 guard. Each loud shot makes 10 less Wake, down to 3.',
   'Five crew. Both Tacks cost 0 crew. Space for four refits.',
 ];
 

@@ -57,12 +57,12 @@ const attacks=new Map([
   [crush,{name:'Crush',power:14,advice:'Stack guard or break the phase to stop the attack.'}],
 ]);
 const tacticsByKind={
-  reef:'Keep a bow weapon ready for Bone bite.',
+  reef:'Keep your bow weapons ready for Bone bite.',
   corsair:'Chain two hits to stop the volley.',
   eel:'At 60 Wake or more the lightning hits harder.',
-  ghost:'Lower Wake to break the spell.',
+  ghost:'Hold your guns to break the spell.',
   kraken:'Play two cards that grant guard to stop the crush.',
-  raider:'Open with a bow weapon before the hooks land.',
+  raider:'Boost a bow hit before the hooks land.',
   queen:'Boost a hit to pierce her armour and break the crown.',
   siren:'At 60 Wake or more the song hits harder.',
   ironclad:'Stack boosts on one heavy shot to stop the blast.',
@@ -70,6 +70,24 @@ const tacticsByKind={
   admiral:'Alternate boosts and attacks to silence the flagship.',
   leviathan:'Four phases. Each brings a new way to interrupt.',
 };
+
+// One rule that belongs to a single ship. The line sits on the board for
+// the whole fight, so each asks for something the captain can see coming.
+export const TRAITS={
+  ironclad:{sealed:true,line:'Armour never opens · Boost every hit',
+    text:'A hit never opens this plate for the next one. Boosted hits still go through.'},
+  queen:{thorns:3,line:'Unboosted hits cost you 3 hull',
+    text:'Thorns answer each weapon hit without a boost. You lose the hull at the end of the turn, through guard. The hit that sinks her or breaks a phase is free.'},
+  hydra:{regrow:8,hits:3,line:'Heals 8 unless hit 3 times',
+    text:'Land three weapon hits in a turn or it heals 8 hull after its attack. It never heals back into an earlier phase.'},
+};
+
+// A patrol has to outlast a good opening hand, or reading it is pointless.
+// Beyond the first sea they carry 30% more hull and hit for 1 more, plus 1
+// a sea. A captain learns the cards on the first ship they meet, so she
+// keeps the lightest numbers (ease 2). The rest of the first sea takes half
+// the hull and none of the attack (ease 1). Guardians have their own scale.
+const share=[1,.5,0];
 
 export function rivalFor(m,rank,boss,name,base,tactics=TACTICS) {
   const kind=m.kind;
@@ -85,9 +103,17 @@ export function rivalFor(m,rank,boss,name,base,tactics=TACTICS) {
   const plate=tactics>=2?rank+(boss && rank>0?2:0):Math.floor(rank*.6);
   const armour=Math.min(7,plate+Number(boss)+Number(kind==='queen'));
   const power=force+Math.floor(rank*1.7)+4*Number(boss);
-  if(orders) return {name,kind,attack,style:tacticsByKind[kind],hp,stages,armour,
-    pattern:patterns[kind].map(m=>attacks.get(m)),strike:cardStrike(kind),echo:['eel','siren'].includes(kind),
-    power:force+rank*2+4*Number(boss),cardOrders:true};
+  if(orders) {
+    const ease=m.ease??Number(rank===0),weight=boss?0:share[ease];
+    // The second guardian meets a starter hull. She was a wall between two gentler ones.
+    const young=boss && kind==='queen' && rank<2;
+    const trait=TRAITS[kind];
+    return {name,kind,attack,style:tacticsByKind[kind],hp:Math.round(hp*(1+.3*weight))-18*Number(young),
+      stages,armour:armour-2*Number(young),
+      pattern:patterns[kind].map(m=>attacks.get(m)),strike:cardStrike(kind,ease>0),echo:['eel','siren'].includes(kind),
+      power:force+rank*2+4*Number(boss)-2*Number(young)+(weight===1?depth+1:0),
+      ...(trait?{trait}:{}),cardOrders:true};
+  }
   const bow=5+Math.round(rank*1.6)+force+3*Number(boss);
   return {name,kind,turn,run,attack,style,hp,power,bow,...(tactics?{pattern:patterns[kind]}:{}),reach:184+chase*32+depth*6,
     ...(tactics===2?{strike:STRIKES[kind]}:{}),

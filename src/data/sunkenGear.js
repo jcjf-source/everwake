@@ -7,7 +7,7 @@ export const LIFT_WAKE=22;
 export const REBUILD_PEARLS=18;
 
 export const SUNKEN=[
-  {id:'leadline',name:'Lead line',bell:0,cost:1,uses:1,place:'The beacon vault',
+  {id:'leadline',name:'Lead line',bell:0,cost:1,uses:2,place:'The beacon vault',
     story:'The line is still tied around the keeper’s wrist.',
     text:'Free the helm. Swing the ship until the bow faces the weak point. Quiet.'},
   {id:'ballast',name:'Grave ballast',bell:1,cost:1,uses:2,place:'The floating graveyard',

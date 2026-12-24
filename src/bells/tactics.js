@@ -6,11 +6,17 @@ import { grantsGuard } from './combos.js';
 export const TACTICS=3;
 export const aimedContact=s=>!!s.battle?.bells && s.battle.bells.tactics!==TACTICS;
 const hits=p=>p.shots.filter(e=>e.dealt).length;
+const bowHits=p=>p.shots.filter(e=>e.dealt && e.cmd.station==='bow').length;
 const shields=p=>p.events.filter(e=>!e.error && !e.cancelled && grantsGuard(e)).length;
 const boosts=p=>p.shots.filter(e=>e.dealt && e.before>0).length;
 const count=(label,target,read)=>({label,remaining:p=>Math.max(0,target-read(p))});
 const counters={
-  bow:{label:'Land a bow hit',test:p=>p.shots.some(e=>e.dealt && e.cmd.station==='bow')},
+  bow:{label:'Land a bow hit',test:p=>bowHits(p)>0},
+  bowPair:count('Land two bow hits',2,bowHits),
+  earlyPair:count('Land two hits by bell II',2,p=>p.shots.filter(e=>e.dealt && e.index<2).length),
+  bowBoost:{label:'Land a boosted bow hit',test:p=>p.shots.some(e=>e.dealt && e.before>0 && e.cmd.station==='bow')},
+  coldGuns:{label:'Fire no guns',test:p=>!p.events.some(e=>e.cmd?.station==='guns' && !e.error && !e.cancelled)},
+  restraint:{label:'Play two cards or fewer',test:p=>p.events.filter(e=>e.cmd && !e.error).length<=2},
   pair:count('Land two hits',2,hits),
   triple:count('Land three hits',3,hits),
   volley:count('Boost two hits',2,boosts),
@@ -43,15 +49,20 @@ export const STRIKES={
 };
 
 // Keep the original timing and station, including the teaching respite
-// at Gull Rock. Only a card combination can interrupt a new wind-up.
+// at Gull Rock. A card fight only counts the combination on the turn the
+// strike is due, so the warning says what to keep for the next hand.
 const answers={
+  reef:'bowPair',eel:'earlyPair',raider:'bowBoost',ghost:'coldGuns',siren:'restraint',
   kraken:'walls',queen:'boosted',hydra:'triple',admiral:'volley',
   leviathan:['walls','pair','boosted','quiet'],
 };
-export function cardStrike(kind) {
+// In the first sea a starter may carry no bow weapon but the ship's own
+// harpoon, so one bow hit still answers the reefstalker there.
+export function cardStrike(kind,easy=false) {
   const {name,station,extra,first,counter}=STRIKES[kind];
-  return {name,station,extra,first,counter:answers[kind]??counter};
+  return {name,station,extra,first,counter:easy && kind==='reef'?counter:answers[kind]??counter};
 }
+export const answerTo=counter=>typeof counter==='string' && Object.hasOwn(counters,counter)?counters[counter].label:null;
 
 export function warning(state,phase=0) {
   const spec=state.rival?.strike;

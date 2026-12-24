@@ -44,7 +44,7 @@ export const PART_RULES={
   quench:'When you repair, clear flooding, gain 6 guard and shed 25 Wake.',
   graft:'A boosted hit restores 4 hull and sheds 8 Wake.',
   pennant:'Cancel a damaging volley and bank two assists.',
-  leadline:'Clear a jammed helm before drawing the next hand.',
+  leadline:'Clear a jammed helm before drawing the next hand. Your first hit next turn deals 10 more damage.',
   ballast:'Against a hit, gain 3 guard plus 4 per damaged station.',
   needle:'Bow hits deal 7 more damage and ignore armour.',
   maul:'A side hit breaks armour and deals 10 extra damage. Adds 8 Wake.',
@@ -60,6 +60,8 @@ const oldRules={
   surf:'The first turn card each round grants 3 guard.',
   grape:'Side hits within 142 m deal 4 more damage.',
   mantle:'Gain 3 guard with the first turn card each round.',
+  leadline:'Clear a jammed helm before drawing the next hand.',
+  dirge:'Interrupt an enemy wind-up or strike to bank +8 damage and a crew assist for next turn.',
   grapple:'Board from 50 m farther away. Stacks with Hooked and a Deck hand.',
 };
 export function fittingText(s,id) {

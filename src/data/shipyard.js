@@ -74,6 +74,10 @@ const parts = [
 export const PARTS = Object.fromEntries(parts.map(([id,name,sea,price,cost,uses,text]) =>
   [id,{id,name,sea,price,cost,uses,text,legend:LEGENDS.find(l=>l.reward===id)?.title}])
   .concat(SUNKEN.map(p=>[p.id,p])));
+// Three fittings do almost nothing in a card fight, so a card campaign no
+// longer sells them or offers them as a prize. Captains who own one keep it.
+const RETIRED=['salt','spring','chainmail'];
+export const onSale=(s,id)=>!s.bells || !RETIRED.includes(id);
 export const fitted = (s,id) => !!s.slots?.includes(id);
 export const crewOf = s => {
   const hull=HULLS[s.hullId];

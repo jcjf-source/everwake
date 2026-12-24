@@ -20,7 +20,7 @@ export const LOST_GEAR=[
     effect:'Spend Hooked or Exposed to clear one fault immediately and restore 4 hull at turn end.'},
   {id:'dirge',name:'Widow’s drum',icon:'bell',chart:'vigil.0',wreck:'march-3',
     story:'When the enemy falls silent, the dead take up the beat.',
-    effect:'Interrupt an enemy wind-up or strike to bank +8 damage and a crew assist for next turn.'},
+    effect:'Stop a charged strike to bank +8 damage and a crew assist for next turn.'},
 ].map((item,sea)=>({...item,sea}));
 
 export const gearFound=(s,item)=>s.sites.includes(item.chart) && s.taken.includes(item.wreck);

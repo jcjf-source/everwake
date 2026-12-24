@@ -10,20 +10,46 @@ const changes={
   port:{name:'Hold fast',guard:3},
   star:{name:'Press on',bonus:5,noise:-6},
   charge:{bonus:7},
-  slip:{guard:5},
+  slip:{guard:8},
   run:{guard:3},
   ghost:{guard:4},
   wick:{stern:6},
   steelBolt:{stern:2},
   backwind:{assist:1},
   redTack:{guard:5},
-  lee:{guard:8},
-  weather:{guard:5},
+  lee:{guard:11},
+  weather:{guard:9},
   keelTurn:{guard:5},
-  fog:{guard:4},
-  blast:{bonus:3},
-  lastLight:{guard:5},
+  fog:{guard:8},
+  blast:{bonus:6},
+  lastLight:{guard:7},
   smuggler:{bonus:4},
+
+  // A repair, a guard card or a spare hand has to earn the bell a weapon
+  // would have used. Half add to the next hit, half add guard.
+  pump:{bonus:4},
+  bucket:{bonus:4},
+  quench:{bonus:4},
+  flotsam:{bonus:4},
+  relief:{bonus:4},
+  salvors:{bonus:4},
+  felt:{bonus:5},
+  mend:{guard:4},
+  stitch:{guard:5},
+  salvage:{guard:6},
+  graft:{guard:5},
+  coolant:{guard:4},
+  screen:{guard:9},
+  boiler:{guard:10},
+  haze:{guard:7},
+  timbers:{guard:7,next:{guard:6}},
+  firstLight:{guard:8},
+  reefWall:{guard:8},
+  bark:{guard:9},
+};
+// Cutting the stays works differently now that a strike has one answer turn.
+const texts={
+  cutRig:'Bow crew cut the rigging. Deal 4 and cancel enemy fire this turn, a charged strike included. A strike due next turn still comes.',
 };
 
 export function prepareOrderCards(kit,hull,fit,flood) {
@@ -32,7 +58,8 @@ export function prepareOrderCards(kit,hull,fit,flood) {
   if(!kit.dive.tuned) kit.dive.guard=3;
   for(const c of Object.values(kit)) {
     Object.assign(c,changes[c.id]);
-    if(!c.power && c.school!=='helm' && c.when!=='turned' && c.id!=='charge') continue;
+    if(texts[c.id]) c.text=texts[c.id];
+    if(!c.power && c.school!=='helm' && c.when!=='turned' && c.id!=='brace' && !changes[c.id]) continue;
     delete c.range;
     delete c.half;
     delete c.extra;
@@ -57,7 +84,7 @@ function describe(c,hull,fit,flood) {
   const assist=c.assist??c.hit?.assist;
   const bank=c.next??c.hit?.next;
   if(c.power) add(c.power+' hit','Deal '+c.power+' damage');
-  if(c.fix) add('Fix '+c.fix+' · +'+c.heal+' hull','Fix '+c.fix+' stations and restore '+c.heal+' hull');
+  if(c.fix) add('Fix '+['one','two','all'][c.fix-1]+' · +'+c.heal+' hull','Fix '+['one station','two stations','all stations'][c.fix-1]+' and restore '+c.heal+' hull');
   if(guard) add(guard+' guard','Gain '+guard+' guard');
   if(c.shield) add(c.shield+' per bell','Gain '+c.shield+' more each bell from now on');
   if(bonus) add('Next hit +'+bonus,'Next hit this turn +'+bonus+' damage');
@@ -83,6 +110,8 @@ function describe(c,hull,fit,flood) {
       const n=t.assist+' assist'+(t.assist===1?'':'s');
       add(trigger+' '+n,condition+', gain '+n);
     }
+    if(t.heal) add(trigger+' +'+t.heal+' hull',condition+', restore '+t.heal+' more hull');
+    if(t.noise) add(trigger+' −'+(-t.noise)+' Wake',condition+', shed '+(-t.noise)+' Wake');
     if(t.cost) add(trigger+' −1 crew',condition+', spend 1 less crew');
   }
   if(flood) add('Flood guns','Floods the guns');

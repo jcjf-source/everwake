@@ -119,7 +119,8 @@ export function plot(state,order,rig) {
   let bonus=state.carry?.bonus??0,guard=(hull?.guard??0)+(state.carry?.guard??0);
   if(round===1 && state.fit) guard+=state.fit.guard;
   let wind=0,wake=state.wake,foe=state.foe,breaches=0,echo=0;
-  let stilled=false,absorbed=null,cover=0,turned=false,boarding=null;
+  let stilled=false,absorbed=null,cover=0,turned=false,boarding=null,thorns=0;
+  const trait=state.rival?.trait;
   for(const [index,item] of order.slots.entries()) {
     const startingGuard=guard;
     const c=combos.before(kit[item?.id],index,wake,guard);
@@ -163,6 +164,7 @@ export function plot(state,order,rig) {
         foe-=e.dealt;
         e.sunk=foe===0;
         if(floor && foe===floor) e.phaseBreak=true;
+        if(trait?.thorns && !shot.rake && foe>floor) thorns+=trait.thorns;
         shots.push(e);
         if(shot.hits) {
           bonus=c.hit?.bonus??0;
@@ -206,11 +208,16 @@ export function plot(state,order,rig) {
   const transition=!!floor && foe===floor;
   const growth=foe && !transition && sea===VERDIGRIS?
     regrowth(last.faults.length,phaseCeiling(state)-foe):0;
-  foe+=growth;
+  // The vines and the hydra share the ceiling of the present phase.
+  const regrown=foe && !transition && trait?.regrow && shots.filter(e=>e.dealt).length<trait.hits?
+    Math.min(trait.regrow,phaseCeiling(state)-foe-growth):0;
+  foe+=growth+regrown;
   const ringing=!!foe && sea===MOURNING && tollDue(round,wake);
   const toll=ringing && last.used>=hands.length?TOLL:0;
   const cut=!!boarding?.cmd.suppress;
-  const interrupted=!!foe && !transition && !!windup && (cut || countered(windup,{events,shots,wake,breaches}));
+  // Card fights can only stop a strike on the turn it falls. Cutting the
+  // stays still silences the ordinary attack during the warning.
+  const interrupted=!!foe && !transition && !!windup && (windup.ready || !state.cardOrders) && (cut || countered(windup,{events,shots,wake,breaches}));
   if(interrupted && state.fit?.mods.dirge) {
     combos.carry.bonus=(combos.carry.bonus??0)+8;
     combos.carry.assist=(combos.carry.assist??0)+1;
@@ -222,7 +229,7 @@ export function plot(state,order,rig) {
   const blast=!foe || transition || stopped?0:danger?incoming.power:chase?state.bow??BOW_HIT:0;
   if(watchKit) guard=watchKit.protect(blast,danger,guard,last.faults);
   const drag=state.campaign && foe?Math.max(0,round-12):0;
-  const hurt=Math.max(0,blast-guard),loss=hurt+toll+9*breaches+drag;
+  const hurt=Math.max(0,blast-guard),loss=hurt+toll+9*breaches+drag+thorns;
   const faults=last.faults.slice();
   const damage=hurt && danger?incoming.station:null;
   if(damage && !faults.includes(damage)) faults.push(damage);
@@ -252,7 +259,7 @@ export function plot(state,order,rig) {
     trapped?'No room for the next pass · change a card':'';
   return {state,order,rig,sail,enemy,events,end,shots,incoming,next,kit,
     collision:contact,trapped,reason,danger,chase,damage,blast,hurt,taken,guard,breach:breaches>0,breaches,echo,
-    hands,toll,drag,ringing,growth,stilled,absorbed,cover,windup,interrupted,stopped,boarding,autoGuard:guard-last.guard,
+    hands,toll,drag,thorns,ringing,growth,regrown,stilled,absorbed,cover,windup,interrupted,stopped,boarding,autoGuard:guard-last.guard,
     sunk:!foe,dealt,heal:last.hp+extra-state.hp,used:last.used,transition,calls:watchKit?.calls??[],
     length:events.reduce((n,e)=>n+e.run,0),turn:Math.round(angle(end.h-state.player.h)/DEG)};
 }

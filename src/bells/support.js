@@ -54,10 +54,12 @@ export function watchEffects(state,carry) {
     if(spend('echo')) {wake+=9;bank(3);}
     if(spend('sun')) {shot.damage+=16;faults.clear();}
     if(foe*2<=state.maxFoe && spend('relic')) {shot.damage+=24;wake+=12;}
-    // A stern hit bypasses armour. Every hit opens a gap for follow-ups.
+    // A stern hit bypasses armour. Every hit opens a gap for follow-ups,
+    // except in a hull that never opens.
     shot.absorbed=Math.min(armour,Math.max(0,shot.damage-1));
     shot.damage-=shot.absorbed;
-    hit=broken=true;
+    hit=true;
+    broken=!state.rival.trait?.sealed;
     return {guard,wake:Math.max(0,wake)};
   }
   function bell(e,guard,wake,bonus,faults) {
@@ -123,7 +125,10 @@ export function watchEffects(state,carry) {
     const heal=Math.min(state.maxHull-hp,recovery);
     hp+=heal;
     if(taken>=hp && gear.ribs && !state.saved) taken=hp-1;
-    if(faults.includes('helm') && (gear.net || spend('leadline'))) faults.splice(faults.indexOf('helm'),1);
+    if(faults.includes('helm') && (gear.net || spend('leadline'))) {
+      faults.splice(faults.indexOf('helm'),1);
+      if(!gear.net && state.cardOrders) carry.bonus=(carry.bonus??0)+10;
+    }
     if(gear.saw) faults.shift();
     return {heal,taken};
   }

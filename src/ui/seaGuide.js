@@ -98,10 +98,10 @@ function crewPages(page,s) {
       part('At 100 Wake','A breach costs 9 hull through guard, even on a killing shot. Wake falls back to 28. Check your forecast before committing.')));
   page('danger','Threats','Know the enemy',
     part('Scout before sailing','See the opening attacks, armour and suggested systems. The warning is advice. You can take the risk.')+
-    part('Interrupt a strike','On a warning turn the enemy still fires normally. Meet the condition on either turn to cancel the charged attack. On the strike turn, meeting the condition stops all enemy fire.')+
+    part('Interrupt a strike','The strip names the strike, the turn it falls and what stops it. Meet the condition on that turn to stop all enemy fire. Nothing you play during the warning counts, so keep a card.')+
     part('Alternate weapons','The last weapon hit leaves a mark for one turn. A bow hit leaves the enemy Hooked for +5 on your next gun hit. A gun hit leaves them Exposed for +5 and −8 Wake on your next bow hit.')+
     part('Send boarders','Choose Board once per fight against a ship. Land a weapon hit first, or board immediately if the enemy is Hooked or you have a Deck hand or grapnel. The bow crew can silence the enemy. Gunners can burn the magazine. Fire that station before sending its crew away.')+
-    part('Break armour','A boost adds damage to your next weapon hit this turn and pierces armour. An unboosted hit breaks armour for the next shots that turn.')+
+    part('Break armour','A boost adds damage to your next weapon hit this turn and pierces armour. An unboosted hit breaks armour for the next shots that turn, except against a Furnace ship.')+
     part('Guardians','When you break a phase, both sides stop firing until the next turn. Use spare bells to repair or bank bonuses for next turn. Each phase adds 2 attack. The Leviathan has four phases.')+
     part('Deep water','After turn twelve, the current takes one hull, then two, then three and so on. Bring a stronger weapon if you cannot finish the fight.'));
   page('yard','Shipyard','Build your deck',
