@@ -518,7 +518,7 @@ export function endBattle(game, turnEvents = []) {
   // Each beast the Wake brought (transient, never the Hound) slain settles it: the fight counted first, so
   // a fight that slays them lowers the Wake on the whole (never below its floor, systems/wake.js settleWake).
   const net = WAKE.battleWon + more - WAKE.slainSettle * slain;
-  if (game.ship?.raid) game.world.shipping.settleShore(game,outcome);
+  if (game.ship?.raid) events.push(...game.world.shipping.settleShore(game,outcome));
   else if (outcome === 'won' && net < 0) events.push(...settleWake(game, -net, 'slain'));
   else if (outcome === 'won') events.push(...raiseWake(game, net, 'battle'));
   else if (outcome === 'fled') events.push(...raiseWake(game, WAKE.battleFled + more, 'battle'));

@@ -1,7 +1,7 @@
 import { mateText } from '../bells/shipText.js';
 import { guidePage } from './signals.js';
 import { islandJob } from './islandJobs.js';
-import { shoreHint } from './firstChain.js';
+import { keeperEntry, shoreHint } from './firstChain.js';
 import { nextSite, onCoast } from '../systems/firstChain.js';
 import { landPath, port } from '../world/seaChart.js';
 import { SEAS, regionOf, portName } from '../data/archipelago.js';
@@ -9,7 +9,7 @@ import { BANNERS, sworn } from '../data/banners.js';
 import { PARTIES, skillCount } from '../data/launch.js';
 import { OFFICERS, mate, landingRules } from '../data/company.js';
 import { STORIES, oathAt } from '../data/islandStories.js';
-import { islandLine, stranded } from '../data/wanderers.js';
+import { afterword, islandLine, stranded } from '../data/wanderers.js';
 import { moored } from '../systems/fleet.js';
 import { prepareParty } from '../systems/landing.js';
 
@@ -73,6 +73,15 @@ export function meetWanderer(s,site) {
   </aside>`;
 }
 
+/** The island's own words, under its name: how it opens, then how it closes,
+ * whoever came aboard here, and at a fortress what a keeper left. */
+function tale({ship:s,world:w},mission) {
+  if(stranded(s) && !mission[0].nearby) return ''; // (the wanderer's card says it)
+  const after=mission[3]?.done?afterword(s):'';
+  return `<blockquote>${islandLine(s)??port(w,s.shore).line}${after?'<br>'+after:''}</blockquote>`+
+    (regionOf(s.shore)?keeperEntry(s,s.shore):'');
+}
+
 export function islandPage(game,mission,foe,menu,buttons,open) {
   const {ship:s,world:w,player}=game;
   const dock=moored(game),story=STORIES[s.shore];
@@ -92,6 +101,7 @@ export function islandPage(game,mission,foe,menu,buttons,open) {
   return `<div class="shore-plans">
     <small>${SEAS[region].name} · ${dock?'At the ship':'Inland'} · ${player.health}/${player.maxHealth} health</small>
     <h3>${portName(s.shore)}</h3>
+    ${tale(game,mission)}
     ${meetWanderer(s,mission[0])}
     ${islandJob(game)}
     ${shoreHint(game,mission,dock)}
@@ -102,6 +112,5 @@ export function islandPage(game,mission,foe,menu,buttons,open) {
       onCoast(s)?'':'<p>Visit '+story.names[0]+' before either sentry for supplies or a harder oath.</p>'):''}
     <div class="fleet-grid">${spots}</div>
     <div class="fleet-grid">${dock ? buttons(menu.filter(o=>['cast','boss','rest'].includes(o.id))) : onCoast(s) && mission[3].done?'':'<button data-walk="dock">Walk back to ship</button>'}
-    <button data-close>Explore on foot</button></div>
-    ${stranded(s) && !mission[0].nearby?'':`<blockquote>${islandLine(s)??port(w,s.shore).line}</blockquote>`}</div>`;
+    <button data-close>Explore on foot</button></div></div>`;
 }

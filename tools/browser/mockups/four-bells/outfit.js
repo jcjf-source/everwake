@@ -87,8 +87,8 @@ export function outfitPanel(draft,kit,berth) {
     <span>${role?POSTS[draft.post].name+' · −1 crew on '+orderWork(draft.post):wins<SPECIALISE_WINS?wins+'/'+SPECIALISE_WINS+' wins on this hull':'Choose a hull card and a crew post'}</span>
     <strong>Compare roles ›</strong></button>`:''}
     <div id="mounts">${parts.map(p=>column(p,kit,draft,berth)).join('')}</div>
-    ${berth?`<button id="editSockets" data-shop="upgrades"><b>Upgrades · ${draft.mods.length}/${sockets(berth)}</b>
-      ${draft.mods.map(id=>MODS.find(m=>m.id===id).name).join(' · ')||'No upgrades fitted'}<strong>Armoury ›</strong></button>`:''}
+    ${berth?`<button id="editSockets" data-shop="upgrades"><b>Treasures · ${draft.mods.length}/${sockets(berth)}</b>
+      ${draft.mods.map(id=>MODS.find(m=>m.id===id).name).join(' · ')||'No treasures fitted'}<strong>Armoury ›</strong></button>`:''}
     <div class="opening">
       <div class="openingTitle">
         <h3>${draws?'Opening hand · '+draws+' drawn at sea':'Opening hand'}</h3>
@@ -128,7 +128,7 @@ export function tuningPanel(ship,draft) {
     <div class="tune-mast">${portrait(hull.id)}<div><small>${hull.name} · Hull cards</small>
     <h3>${ready?'Tune one card':'Open your first dock'}</h3></div></div>
     <p>${role?role.name+' replaces the untuned card. Undo tuning to return to the original pair and release the posted sailor.':ready?'Keep both cards. Save your deck to improve one. Swap for free at any secure dock.':
-      'Defeat both sentries and the final guard on any island to unlock a free upgrade on each hull.'}</p>
+      'Secure an anchorage on any island to tune a card on each hull for free.'}</p>
     <div class="tune-options">${options}</div>
     <p>${lead} Your six order slots stay free for other cards.</p>
     <button id="backToShip">‹ Ship &amp; gear</button>

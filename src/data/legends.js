@@ -4,7 +4,7 @@
 export const LEGENDS=[
   {
     title:'The last bell', target:'The Toll Collector', kind:'ghost', reward:'hook',
-    start:'Three keepers rang a warning before the lighthouse went dark. A fourth bell answered from under the water.',
+    start:'Three bells rang on the night the lamps went out. A fourth answered from under the water.',
     steps:[
       ['gulls.0','A brass clapper lies among the pearls. A gull is scratched into its handle.'],
       ['bell-3','A ship’s bell is missing from the stern. The mounting still hums.'],
@@ -28,7 +28,7 @@ export const LEGENDS=[
     steps:[
       ['rink.0','The first bottle holds the reflection of a ship no one here has built.'],
       ['white-3','Under the ice, a bag of letters in your own hand.'],
-      ['floe.3','One last message in the ice. “Sink the courier before the thaw.”'],
+      ['floe.3','One more message in the ice. “Sink the courier before the thaw.”'],
     ],
     end:'The last letter is blank. You fold it around a splinter of the courier’s sail.',
   },

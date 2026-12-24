@@ -11,7 +11,7 @@ export const HULLS=[
     turn:true, precision:2, perk:'First turn free each round. Weak-point harpoons deal +2 damage.' },
   { name:'Reef Cutter', tier:1, role:'Skirmisher', health:25, slots:3, hold:17, knots:12,
     shift:true, perk:'First shift free each round, even with a snared helm.' },
-  { name:'Whaler', tier:2, role:'Silent hunter', health:42, slots:4, hold:30, knots:13,
+  { name:'Whaler', tier:2, role:'Deep hunter', health:42, slots:4, hold:30, knots:13,
     bolt:3, drain:6, perk:'Harpoons deal +3 damage and remove 6 Wake on hit.' },
   { name:'Storm Brig', tier:2, role:'Gun runner', health:38, slots:5, hold:27, knots:15,
     salvo:1, stormHand:true, perk:'Broadsides deal +1 per lane. Gain a fifth crew member in squalls.' },

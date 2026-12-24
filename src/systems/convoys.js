@@ -1,6 +1,6 @@
 import { prowText } from '../bells/shipText.js';
 import { CONVOYS, FIGUREHEADS, routeOf, destination, convoyFoe, nextConvoy, convoyPay, tenderHull, carvingCost } from '../data/convoys.js';
-import { portName, SEAS } from '../data/archipelago.js';
+import { inText, portName, SEAS, withThe } from '../data/archipelago.js';
 import { berthOrder } from './shipyard.js';
 import { hexDistance } from '../world/hex.js';
 import { mooring } from '../world/seaChart.js';
@@ -16,7 +16,7 @@ export function pilotOrders(s) {
     const rank=s.carvings?.[i]??0;
     const [name]=FIGUREHEADS[i];
     const ready=s.chains>i && !s.convoy && !s.cargo;
-    if (run) menu.push(berthOrder('escort.'+i,run[0],s.chains<=i?'Defeat '+sea.boss:
+    if (run) menu.push(berthOrder('escort.'+i,run[0],s.chains<=i?'Defeat '+withThe(sea.boss):
       s.convoy?'Finish current escort':s.cargo?'Unload first':'Join convoy · '+run[2].length+' crossings',!ready));
     menu.push(berthOrder('prow.'+i,name,!rank?'Escort a convoy':s.prow===i?'Mounted':'Mount',!rank||s.prow===i));
     if (rank && rank<3) {
@@ -44,7 +44,7 @@ export function pilotCommand(s,id) {
   if (op==='escort') {
     const rank=s.delivered?.[i]??0;
     s.convoy={sea:i,rank,stage:0,hp:tenderHull({rank})};
-    s.note=CONVOYS[i][rank][0]+'. Cast off for '+portName(destination(s.convoy))+'. Cover the tender through every crossing.';
+    s.note=CONVOYS[i][rank][0]+'. Cast off for '+inText(portName(destination(s.convoy)))+'. Cover the tender through every crossing.';
   } else if (op==='abandon') {
     s.convoy=null;
     s.note='The tender has returned to port. The pilots will offer the route again.';
@@ -79,7 +79,7 @@ export function escortVictory(s) {
     s.prow??=i;
   }
   s.note=CONVOYS[i][c.rank][0]+' delivered. +'+reward+' silver. '+name+(c.rank?' can be improved':' unlocked')+
-    ' under Pilots. The beacon at '+portName(routeOf(c).at(-1))+' burns again.';
+    ' under Pilots. The beacon at '+inText(portName(routeOf(c).at(-1)))+' burns again.';
   s.convoy=null;
 }
 

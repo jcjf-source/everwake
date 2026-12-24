@@ -337,7 +337,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     subpanel=page;
     outfit();
     message(page==='roles'?'Try a role, then save to fit it. You can switch back for free.':
-      page==='tune'?'Hull tuning uses no silver or upgrade sockets.':'Choose gear and the cards you draw first.');
+      page==='tune'?'Hull tuning uses no silver or treasure places.':'Choose gear and the cards you draw first.');
     get('outfit').scrollTop=0;
     const focus=page==='roles'?'[data-role][aria-pressed=true], #noRole[aria-pressed=true]':'[data-tune][aria-pressed=true]';
     (get('outfit').querySelector(focus)??get('backToShip')??get('tuneHull')).focus({preventScroll:true});
@@ -560,7 +560,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
         const mods=active?draft.mods.filter(id=>id!==socket):draft.mods.concat(socket);
         draft={...draft,mods};
         refreshKit();
-        message('Upgrades · '+mods.length+'/'+sockets(berth)+' fitted.');
+        message('Treasures · '+mods.length+'/'+sockets(berth)+' fitted.');
       } else return;
       render();
     };

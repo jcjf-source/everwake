@@ -1,0 +1,51 @@
+/** One question for each sea after the first, told the way the missing
+ * keepers are: a line on arrival, three things seen or heard from the water,
+ * the fortress, and what is left when the chain has gone. A lead names a
+ * real outpost. Its answer is that island's own closing line. */
+export const SEA_TALES=[null,
+  {title:'Ships without names',
+    open:'Every wreck in this sea has a pale patch on the stern where its nameboard used to be.',
+    leads:{
+      rafts:'A hull hangs from the cliffs. The lookout read its name aloud, then asked what we were looking at.',
+      log:'Daylight shows clean through the middle of the island. Sawdust is still blowing out of the gap.',
+      knot:'Captains who hid their nameboards were hanged here. The pilots have counted the graves. There are none.',
+    },
+    fortress:'There is hammering at Hullcourt all night. In the morning the palace has one more name on it.',
+    end:'The palace has come apart into separate ships. The pilots are rowing round them with a pot of white paint.'},
+  {title:'Something answers',
+    open:'When the wind drops, the ice goes on ringing. It is always one note behind you.',
+    leads:{
+      floe:'There is a letterbox on the ice with its flag up. We have not posted anything.',
+      snow:'Somebody is tapping under the ice. The reply comes from overhead.',
+      spire:'A service bell is ringing above the clouds. It stops whenever we ring ours.',
+    },
+    fortress:'A wave hangs over Chorus Isle without falling. There are people in it, standing in rows.',
+    end:'The wave came down in the night. This morning there were gulls on the water where the choir had stood.'},
+  {title:'Who feeds the fires',
+    open:'Red smoke hangs over the whole strait. We have not passed one coal barge.',
+    leads:{
+      slag:'After dark a hatch opens above the beach. A light looks out, counts something, and goes back in.',
+      smoke:'These are the only chimneys not smoking. Now and then a brick drops out of the top of one.',
+      ore:'A lift wheel turns on the headland twice a day. We have never seen who goes down.',
+    },
+    fortress:'The sea round the Iron Kiln is too hot to sound. The tallow melts off the lead.',
+    end:'One by one the fires have gone out. The tide is inside the furnace doors and nobody has come to shut them.'},
+  {title:'One root',
+    open:'The leaves on two islands turned over at the same moment. There are nine miles of water between them.',
+    leads:{
+      copper:'The orchard rattles in a flat calm. Gulls fly a mile out of their way to avoid it.',
+      coil:'Our anchor comes up with copper vine round it, always wound the same way.',
+      fern:'Somebody is playing a fiddle inside the cliff. On the low notes, stones fall into the sea.',
+    },
+    fortress:'Put a palm to the hull off Maw Island and you can feel a pulse. The oars have started to keep time with it.',
+    end:'The hull is quiet. All along the shore the copper leaves are turning an ordinary green.'},
+  {title:'The count',
+    open:'A voice calls names across the still water. Every night it stops at the same number and begins again.',
+    leads:{
+      keel:'The abbey bell rings for supper. You can hear a great many chairs.',
+      lace:'The widow’s top window is lit. There is one more ship in the curtain than there was yesterday.',
+      march:'Drums carry across the water at dusk. By morning the whole beach has been trodden flat.',
+    },
+    fortress:'There is one empty berth at the Port of Silence. Our name is on the mooring post.',
+    end:'The voice reached the end of the list and stopped. A long time later the anchors began to come up.'},
+];

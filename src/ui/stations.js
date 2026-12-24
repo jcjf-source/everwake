@@ -16,7 +16,7 @@ const aboard=(s,i)=>STATION_SKILLS[watchOf(s)[i]]?.name;
 export function stationsButton(s) {
   const n=watchOf(s).filter(Boolean).length;
   const possible=stationOrders(s).some(o=>!o.disabled && !o.owned);
-  return `<button class="stations-link" data-tab="stations">${emblem(0)}<span>Station orders
+  return `<button class="stations-link" data-tab="stations">${emblem(0)}<span>Station techniques
     <small>${n}/3 assigned · ${possible?'Training available':'View training'}</small></span></button>`;
 }
 
@@ -33,13 +33,13 @@ export function stationsPage(s,menu) {
       <span>${s.bells?techniqueText(s,skill.id):skill.text}</span><small>${o.hint}</small>
     </button>`;
   };
-  return `<div class="station-yard"><h3>Station orders</h3>
-    <p>Train once for the fleet. A new hull inherits these assignments. Switch between learned orders at any secure dock.</p>
-    <p>${s.bells?'Assigned techniques improve your cards automatically. Train one for each station. They use no card or fitting slots.':'Tap a working station to call its order. You can call one station per round and each station once per fight. Calls use no fitting slots.'}</p>
+  return `<div class="station-yard"><h3>Station techniques</h3>
+    <p>Train once for the fleet. A new hull inherits these assignments. Switch between learned techniques at any secure dock.</p>
+    <p>${s.bells?'Assigned techniques improve your cards automatically. Train one for each station. They use no card or fitting slots.':'Tap a working station to call its technique. You can call one station per round and each station once per fight. Calls use no fitting slots.'}</p>
     <div class="station-roll">${STATION_NAMES.map((name,i)=>`<span>${emblem(i)}${name}<b>${aboard(s,i)??'Vacant'}</b></span>`).join('')}</div>
     ${STATION_NAMES.map((name,i)=>`<h4>${name} · ${hullOf(s).name}</h4>
       <div class="fleet-grid">${skills.filter(k=>k.station===i).map(panel).join('')}</div>`).join('')}
-    <div class="fleet-grid"><button data-tab="systems">Upgrade systems</button><button data-tab="crew">Crew</button></div>
+    <div class="fleet-grid"><button data-tab="systems">Systems</button><button data-tab="crew">Crew</button></div>
   </div>`;
 }
 

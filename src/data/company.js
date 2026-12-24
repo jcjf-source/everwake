@@ -9,7 +9,7 @@ export const OFFICERS = {
   bryn:{name:'Bryn',trade:'Boatswain',sea:'Open with 3 guard.',land:'Guard also gives 2 Ward.',rules:{guardWard:2}},
   edda:{name:'Edda',trade:'Harpooner',sea:'Weak-point harpoons deal 3 more.',land:'Basic attacks bleed for 2.',rules:{attackBleed:2}},
   tamsin:{name:'Tamsin',trade:'Shipwright',port:'moss',sea:'Damage control restores 4 more hull.',land:'Keep unspent Block.',rules:{keepBlock:true}},
-  fenn:{name:'Fenn',trade:'Smuggler',port:'tar',sea:'Burn 8 less Wake per powder shot.',land:'The first two cards are quick.',rules:{firstQuick:2}},
+  fenn:{name:'Fenn',trade:'Wrecker',port:'tar',sea:'Burn 8 less Wake per powder shot.',land:'The first two cards are quick.',rules:{firstQuick:2}},
   orra:{name:'Orra',trade:'Bell diver',port:'snow',sea:'First watch gets two extra crew.',land:'Start with 3 Focus. Draw one more card.',rules:{startFocus:3,draw:1}},
   asha:{name:'Asha',trade:'Gunner',port:'anvil',sea:'Broadsides hit for 2 more per lane.',land:'Basic attacks burn for 4.',rules:{attackBurn:4}},
   holt:{name:'Holt',trade:'Apothecary',port:'vine',sea:'Each harpoon hit repairs 2 hull.',land:'Skills grant 5 Ward.',rules:{skillWard:5}},
