@@ -20,6 +20,7 @@ import { lastWatchPanel } from './lastWatch.js';
 import { signalButton } from './signals.js';
 import { coastBook, departure, seaOpened } from './firstChain.js';
 import { seaTale } from './seaTale.js';
+import { harbourOffer } from './harbour.js';
 import { buttons, tab, text } from './fleetParts.js';
 
 export function dockPage({game,options,sighting},menu) {
@@ -34,6 +35,7 @@ export function dockPage({game,options,sighting},menu) {
     <div class="fleet-grid">${boss?`<button ${tune?'':'class="coast-course" '}data-order="boss"><strong>${boss.label}</strong><small>${boss.hint}</small></button>`:''}${plot}${buttons(menu.filter(o=>o.id==='cast' || o.id==='rest' && !plot || o.id==='refit'&&!o.disabled),boss || plot || tune?'':'cast')}
     ${deckButton(s,w.shipping.bells)}
     ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Systems')}</div>
+    ${harbourOffer(s,menu)}
     ${lastWatchPanel(s,true)}
     ${s.miles?coastBook(game)+seaTale(game,s.chains)+signalButton(game):''}
     ${plot?'<div class="fleet-grid">'+buttons(menu.filter(o=>o.id==='rest'))+'</div>':''}

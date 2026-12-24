@@ -18,7 +18,10 @@
  * hull ID in each tier. --salvage attempts to lift
  * and fit a deep strongbox reward from each sea. --rush skips seeking
  * legends and pearls after a late defeat. --samples writes importable
- * saves at key stops, including the opening hand of each captain fight. */
+ * saves at key stops, including the opening hand of each captain fight.
+ * --harbour spends what is left after each chain on Lantern Isle, and
+ * prints every repair with the purse before and after it. --harbour=first
+ * buys the repairs ahead of the ship's own upgrades. */
 import { equipCrew, playCrew } from './crewOrders.mjs';
 import { WALKS } from './vaultRoutes.mjs';
 import { QUESTS, earned, questAt, progressAt } from '../../src/data/islandQuests.js';
@@ -39,6 +42,7 @@ import { siteOrders, fleetOrders, moored, shipHere } from '../../src/systems/fle
 import { changeCourse, plan, plotIntercept } from '../../src/ui/sailing.js';
 import { maxHull } from '../../src/systems/naval.js';
 import { battleChoice, sceneChoice } from './policy.mjs';
+import { readyRepair } from '../../src/systems/harbour.js';
 import { drills } from '../../src/data/company.js';
 import { LEGENDS, legendId, hasClue } from '../../src/data/legends.js';
 import { bellStatus } from '../../src/systems/diving.js';
@@ -595,6 +599,29 @@ function recoverLostGear(sea) {
   checkpoint();
 }
 
+const mending=process.argv.find(arg=>arg.startsWith('--harbour'));
+// Take the free passage home, mend what the purse allows, cheapest first, and
+// come back to the same dock. The ship and crew have already had their pick.
+function mend(keep=60) {
+  if(!mending || !s.shore || s.convoy) return;
+  const affordable=()=>{const n=readyRepair(s);return n && s.bank-n.price.silver>=keep?n:null;};
+  if(!affordable()) return;
+  const from=s.shore;
+  if(!moored(game)) walk(port(w,from).landing.land);
+  if(from!=='harbour') {
+    if(s.cargo) command('rest');
+    command('passage.harbour');
+  }
+  for(let n=affordable();n;n=affordable()) {
+    const before={bank:s.bank,pearls:s.pearls??0,drills:drills(s)};
+    command(n.order);
+    (stats.harbour??=[]).push({step:n.verb,tide:s.season+1,chains:s.chains,wins:s.kills,cost:n.cost,...before,left:s.bank});
+    console.log('Harbour ·',n.verb,n.cost,'·',before.bank,'→',s.bank);
+  }
+  checkpoint();
+  if(from!=='harbour') command('passage.'+from);
+}
+
 function campaign() {
   yard();
   if(islands) {
@@ -641,6 +668,7 @@ function campaign() {
       if (!attempt) sample('guardian-'+(i+1));
       battle();
     }
+    if(mending==='--harbour=first') mend();
     yard();
     if(shipyard) {
       if(!moored(game) || !s.bells.mods.includes('grapple') || s.hullWins[0]<5 || s.bank<72 ||
@@ -653,6 +681,7 @@ function campaign() {
     }
     if (full && !process.argv.includes('skip-escorts')) escort(i);
     if (can('mate.bryn')) command('mate.bryn');
+    mend();
     console.log('Chain',s.chains,'broken',JSON.stringify(stats));
     if(process.argv.includes('--first-chain')) return;
   }
@@ -676,6 +705,10 @@ function campaign() {
   checkpoint();
   sample('epilogue');
   console.log('Leviathan slain.');
+  if(mending) {
+    if(!s.shore) command('tow');
+    mend(0);
+  }
 }
 try {
   campaign();
@@ -690,6 +723,6 @@ try {
   }
 } finally {
   console.log(JSON.stringify({seed,full,overworld,victories:s.victories,...stats,miles:s.miles,wins:s.kills,sites:s.sites.length,losses:s.losses,
-    contracts:s.contracts,chains:s.chains,bank:s.bank,oaths:s.honours.length,fleet:s.fleet,hull:s.hullId,refits:s.refits,
+    contracts:s.contracts,chains:s.chains,bank:s.bank,pearls:s.pearls??0,harbourSteps:s.harbour,oaths:s.honours.length,fleet:s.fleet,hull:s.hullId,refits:s.refits,
     launch:s.launch,party:s.party??'shields',drills:drills(s),escorts:s.delivered,carvings:s.carvings,ranks:s.ranks,slots:s.slots,stations:watchOf(s),marks:s.taken.length}));
 }

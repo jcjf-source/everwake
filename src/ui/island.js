@@ -14,6 +14,7 @@ import { STORIES, oathAt } from '../data/islandStories.js';
 import { afterword, islandLine, stranded } from '../data/wanderers.js';
 import { moored } from '../systems/fleet.js';
 import { prepareParty } from '../systems/landing.js';
+import { beachOfficers } from './harbour.js';
 
 export function islandSight(foe,place,guest) {
   if(guest || place) return `<div class="shore-guard">
@@ -133,6 +134,7 @@ export function islandPage(game,mission,foe,menu,buttons,open) {
     ${atJob?'':islandJob(game)}${atDeed?'':deedCard(game)}
     ${guidePage(game,menu,mission)}
     ${foe && (hasDock(s) || !s.bells)?partySheet(s,foe,dock,menu,open):''}
+    ${beachOfficers(s,menu)}
     <div class="fleet-grid">${dock ? buttons(menu.filter(o=>['cast','boss','rest'].includes(o.id))) : onCoast(s) && mission[3].done?'':'<button data-walk="dock">Walk back to ship</button>'}
     <button data-close>Explore on foot</button></div>
     ${mission[3].done?'':tale(game,mission)}</div>`;

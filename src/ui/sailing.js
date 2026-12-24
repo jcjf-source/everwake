@@ -17,6 +17,7 @@ import { coastRoutes, firstVoyage, prizeHeld } from '../systems/firstChain.js';
 import { FOES, maxHull } from '../systems/naval.js';
 export { maxHull };
 import { seaPrize } from '../systems/seaPrizes.js';
+import { pilotOrder } from './harbour.js';
 import { readiness } from '../systems/seaReadiness.js';
 import { beaconAt, BEACON_HUSH, quietDeep } from '../world/seaWeather.js';
 
@@ -344,6 +345,9 @@ export function actions(game,preview,travelling,suggest=true) {
     add('lookout','Scout',foe.over?'Outmatched':foe.health+' hull','contact');
   }
   if (!preview?.foundered) kit();
+  // Last of all, so it never takes the place of a way out of danger.
+  const pilots=list.length<MOST-1 && pilotOrder(w,s);
+  if (pilots) add('pilot','Call a pilot',pilots.to,'pilot');
   const view=lookout(game,preview);
   return [...list.slice(0,MOST-1),order('waterline',view?'Watch':'Waterline',view?.name??'','waterline')];
 }

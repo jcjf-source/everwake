@@ -1,6 +1,6 @@
 import { grade, QUALITY, sockets, MODS } from '../../../../src/bells/armoury.js';
 import { canTune, tuningNote } from '../../../../src/bells/tuning.js';
-import { draftKit } from './workshop.js';
+import { afloat, draftKit } from './workshop.js';
 import { shipFit } from '../../../../src/bells/shipFit.js';
 import { maxHull } from '../../../../src/systems/naval.js';
 import { HULLS } from '../../../../src/data/hulls.js';
@@ -59,7 +59,7 @@ function column(part,kit,draft,berth) {
     <h3>${name}</h3>
     ${fixed?shipPicker(draft,berth):
       `<div class="mountOptions" role="group" aria-label="Choose ${type}">
-        ${choices(type).map(p=>berth && grade(berth,p.id)<0?
+        ${choices(type).filter(p=>!berth || !afloat(berth) || grade(berth,p.id)>=0).map(p=>berth && grade(berth,p.id)<0?
           `<button data-shop="${p.id}" class="unowned" title="Buy ${p.name} in the armoury">${art(icons[p.id])}<span>${p.name} ›</span></button>`:
           `<button data-${type}="${p.id}" aria-pressed="${part===p}"
           title="${names(p.cards,kit)}" aria-label="${p.name} · ${names(p.cards,kit)}">

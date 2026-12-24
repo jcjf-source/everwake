@@ -1,11 +1,12 @@
 /** The company's pages: first mate, banners, and the drills that hone or cut a card. */
-import { bannerText, mateText } from '../bells/shipText.js';
+import { bannerText } from '../bells/shipText.js';
 import { SEAS } from '../data/archipelago.js';
-import { OFFICERS, drills, mate, renown, landingRules, landingRank } from '../data/company.js';
+import { drills, renown, landingRules, landingRank } from '../data/company.js';
 import { bannerRank, honours } from '../data/banners.js';
 import { deckSize } from '../systems/deck.js';
 import { launchButton } from './launch.js';
 import { stationsButton } from './stations.js';
+import { officers } from './harbour.js';
 import { buttons, face, tab } from './fleetParts.js';
 
 const matching=(menu,prefix)=>menu.filter(o=>o.id.startsWith(prefix+'.'));
@@ -20,11 +21,7 @@ export function crewPage(s,menu) {
     <div class="sea-title">Ship banners · ${s.honours?.length??0} oaths kept</div>
     ${tab('banners','Choose a banner')}
     ${stationsButton(s)}
-    <div class="sea-title">Choose a first mate</div>
-    <div class="fleet-grid">${matching(menu,'mate').map(o=>{
-      const key=o.id.slice(5), person=OFFICERS[key];
-      return face(o,person.trade,mateText(s,key)+'<br>Ashore · '+person.land,key===mate(s)?'installed':'');
-    }).join('')}</div>`;
+    ${officers(s,menu)}`;
 }
 
 export function bannersPage(s,menu) {

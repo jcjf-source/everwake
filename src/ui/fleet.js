@@ -33,6 +33,7 @@ import { charted, hails } from '../systems/seaSignals.js';
 import { nextPort } from './firstChain.js';
 import { coastRoutes, firstVoyage, prizeHeld, sentriesToGo } from '../systems/firstChain.js';
 import { daybreak } from './daybreak.js';
+import { harbourAtSea, harbourPage, openAtSea, pilotPage } from './harbour.js';
 import { buttons, tab } from './fleetParts.js';
 import { tabShown } from './fleetTabs.js';
 import { contacts, courseButton, islands, seaPage } from './seaPage.js';
@@ -41,7 +42,7 @@ import { bannersPage, crewPage, drillsPage } from './crewPage.js';
 import { journal } from './recordPage.js';
 
 // The pages about sailing rather than the ship herself: css/ui-kit-reach-screens.css dresses these.
-const SAILING=['view','ports','log','progress','stories','legends','salvage','signals','lookout'];
+const SAILING=['view','ports','log','progress','stories','legends','salvage','signals','lookout','pilot'];
 
 export function fleetPanel(dialog,options,show) {
   const {game,run}=options;
@@ -129,6 +130,8 @@ export function fleetPanel(dialog,options,show) {
       case 'ports': return islands(game);
       case 'legends': return legendBook(game,tale);
       case 'salvage': return lostGearBook(game);
+      case 'harbour': return harbourPage(s);
+      case 'pilot': return pilotPage(w,s);
       case 'dives': return diveList(game,menu,buttons);
       case 'launch': return launchPage(s,menu);
       case 'crew': return crewPage(s,menu);
@@ -164,9 +167,9 @@ export function fleetPanel(dialog,options,show) {
     const landOnly=s.shore && !yard;
     const tabs = !s.shore ? {deck:'Chart',ports:'Islands',log:'Log'}
       : landOnly ? {island:'Island',log:'Log'} :
-      {deck:'Dock',...(s.shore==='harbour'?{}:{island:'Island'}),ships:'Hulls',systems:'Systems',locker:'Fittings',crew:'Crew',pilots:'Pilots',bounties:'Bounties',log:'Log'};
+      {deck:'Dock',...(s.shore==='harbour'?{harbour:'Harbour'}:{island:'Island'}),ships:'Hulls',systems:'Systems',locker:'Fittings',crew:'Crew',pilots:'Pilots',bounties:'Bounties',log:'Log'};
     const parent=mode==='progress'||mode==='stories'||mode==='lookout'||['signals','salvage'].includes(mode) && s.bells?'log':yard && (mode==='stations'?'systems':
-      ['hone','cut','banners','launch'].includes(mode)?'crew':['prows','escorts'].includes(mode)?'pilots':null);
+      ['hone','cut','banners','launch'].includes(mode)?'crew':['prows','escorts'].includes(mode)?'pilots':null) || openAtSea(s,mode) && 'view';
     const prize=!prizeHeld(s) && seaPrize(s);
     for(const id of Object.keys(tabs)) if(!tabShown(s,id,options.showAll)) delete tabs[id];
     if (prize) tabs.prizes='Prizes · '+prize.count;
@@ -232,7 +235,7 @@ export function fleetPanel(dialog,options,show) {
     if (looking||foe) get('[role=status]').textContent='';
     const actions=get('.sea-orders');
     actions.innerHTML=mode==='view' ? '<button data-close>Back to map</button>'+buttons(contacts(menu))+
-      (prize?tab('prizes','Prizes · '+prize.count):'')+courseButton(way())+buttons(menu.filter(o=>['rig','defend','kit'].includes(o.id)))+
+      (prize?tab('prizes','Prizes · '+prize.count):'')+courseButton(way())+buttons(menu.filter(o=>['rig','defend','kit'].includes(o.id)))+harbourAtSea(w,s)+
       tab('deck','Chart')+tab('log','Log') : '';
     actions.style.setProperty('--cols',Math.min(3,Math.max(1,actions.children.length)));
     if (mapUp) {
@@ -428,17 +431,17 @@ export function fleetPanel(dialog,options,show) {
       else dialog.close();
       return true;
     }
-    if (id==='land' || id==='tow' || id.startsWith('passage.') || id.startsWith('escort.')) {
+    if (id==='land' || id==='tow' || /^(passage|pilot|escort)\./.test(id)) {
       chosen=undefined;
       dest=route=null;
-      mode='deck';
+      mode=d.then??'deck';
       pages.scrollTop=0;
       map.centre();
     }
     if (game.battle || id==='land') { dialog.close();return true; }
     const sound=id.startsWith('answer.')?'seaBell':id==='dive.lift'?'relic':id==='dive.pump'?'gear':id==='dive.rise'?'arrive':
       id==='dive.cut'?'flee':id.startsWith('mark.dive-')?'seaBelow':
-      id.startsWith('dive.')?'stepWet':id.startsWith('raise.')||id==='launch'||id.startsWith('rebuild.')?'upgrade':'choose';
+      id.startsWith('dive.')?'stepWet':/^(raise|build)\./.test(id)||id==='launch'||id.startsWith('rebuild.')?'upgrade':'choose';
     options.sfx.play(sound);
     show();
     if (s.dive && !ask) {
