@@ -178,7 +178,7 @@
 .water-brief { background: linear-gradient(95deg, color-mix(in srgb, var(--water) 13%, transparent), transparent), rgba(7, 12, 15, 0.4); }
 #voyage .water-brief :is(p, span) { color: #dbe3e2; }
 
-/* A compass closes the head of the dock and of the island. */
+/* A tide-line under the head of each leaf. */
 #voyage .fleet-pages > h3:first-child { padding-bottom: 0.5em; background: linear-gradient(90deg, var(--reach-tide-rim), transparent 82%) left bottom / 100% 1px no-repeat; }
 
 /* ================================================================ 3. The shipyard */
