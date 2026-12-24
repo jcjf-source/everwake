@@ -25,10 +25,9 @@ function captain(chains,more={}) {
 const shots=process.argv[2],only=process.env.VIEWPORT;
 const s=await startSession();
 const {server,url}=await startReachPreview();
+// (The first shows everything from the start. A new captain is taught.)
+const taught=await startReachPreview({teach:true});
 const wait=async(expr,why=expr)=>assert.ok(await s.until(()=>s.ev(expr),40000),why);
-const taught=new URL(url);
-taught.searchParams.delete('all');
-taught.searchParams.set('teach','1');
 const load=async (game,address=url)=>{
   if(game) await s.ev("sessionStorage.setItem('everwake.save',"+JSON.stringify(JSON.stringify(serializeGame(game)))+")");
   await s.send('Page.navigate',{url:'about:blank'});
@@ -58,21 +57,21 @@ const fits=async()=>{
   const small=await s.ev("[...document.querySelectorAll('#voyage .fleet-menu *, #voyage .isle-view *')].filter(e=>e.checkVisibility() && e.childElementCount===0 && e.textContent.trim() && parseFloat(getComputedStyle(e).fontSize)<12).map(e=>e.textContent)");
   assert.deepEqual(small,[],'letters under twelve pixels');
 };
-/** Where on the picture the island answers with `name`: the middle of the points that do. The name follows the pointer
- * a frame or more late, so the point is pointed at again, and has to keep its answer. */
-async function find(name) {
-  const r=await s.ev("(()=>{const r=document.querySelector('.isle-model').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};})()"),hits=[];
-  const tip=()=>s.ev("(()=>{const t=document.querySelector('.isle-tip');return t.hidden?'':t.textContent;})()");
-  const point=async(x,y,frames)=>{ await s.mouse('mouseMoved',x,y,{});for(let i=0;i<frames;i++) await s.frame();return tip(); };
-  for(let j=2;j<13;j++) for(let i=1;i<16;i++) {
-    const x=r.x+r.w*i/16,y=r.y+r.h*j/14;
-    if(await point(x,y,2)===name) hits.push([x,y]);
-  }
-  const mid=hits.reduce((a,p)=>[a[0]+p[0]/hits.length,a[1]+p[1]/hits.length],[0,0]);
-  hits.sort((a,b)=>Math.hypot(a[0]-mid[0],a[1]-mid[1])-Math.hypot(b[0]-mid[0],b[1]-mid[1]));
-  for(const [x,y] of hits) {
-    await point(r.x+2,r.y+2,8);
-    if(await point(x,y,12)===name) return [x,y];
+/** Where on the picture the island answers with `name`, tried outwards from `near` (shares of the picture). The name
+ * follows the pointer a frame or more late, so a point has to keep its answer. */
+async function find(name,near) {
+  const r=await s.ev("(()=>{const r=document.querySelector('.isle-model').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};})()");
+  const point=async(x,y,frames)=>{
+    await s.mouse('mouseMoved',x,y,{});
+    for(let i=0;i<frames;i++) await s.frame();
+    return s.ev("(()=>{const t=document.querySelector('.isle-tip');return t.hidden?'':t.textContent;})()");
+  };
+  const all=[];
+  for(let j=1;j<14;j++) for(let i=1;i<18;i++) all.push([i/18,j/14]);
+  const far=([x,y])=>Math.hypot((x-near[0])*r.w,(y-near[1])*r.h);
+  for(const [i,j] of all.sort((p,q)=>far(p)-far(q))) {
+    const x=r.x+r.w*i,y=r.y+r.h*j;
+    if(await point(x,y,2)===name && await point(x+1,y,10)===name) return [x,y];
   }
   assert.fail(name+' can be pointed at on the island');
 }
@@ -87,7 +86,9 @@ try {
     await wait("!!document.querySelector('.hud-button--sail')");
 
     // A new captain, taught as a player is: a ship to choose and a course, with the island behind them. A ruin can be looked at.
-    await load(captain(0,{kills:0,miles:0}),taught.href);
+    await s.send('Page.navigate',{url:taught.url});
+    await wait("!!document.querySelector('.hud-button--sail')");
+    await load(captain(0,{kills:0,miles:0}),taught.url);
     await island();
     assert.equal(await page(),'deck');
     assert.deepEqual(await s.ev("[...document.querySelectorAll('.isle-place')].map(b=>b.dataset.place)"),['boat','chart','fire']);
@@ -95,13 +96,15 @@ try {
     const lit=await at('#voyage .fleet-pages .coast-course');
     assert.ok(lit?.top,'the lit order is in sight on the first visit');
     await shot(name+'-new');
-    const ruin=await find('Workshop');
+    const ruin=await find('Workshop',[.68,.45]);
     await s.tap(...ruin,true);
     await s.wait(500);
     assert.equal(await page(),'isle-forge');
     await fits();
     await shot(name+'-ruin');
 
+    await s.send('Page.navigate',{url});
+    await wait("!!document.querySelector('.hud-button--sail')");
     // Three chains, a purse, and one building half mended.
     await load(captain(3,{bank:900,pearls:80,harbour:{refuge:1,beacon:1,forge:1}}));
     await island();
@@ -137,7 +140,7 @@ try {
     await s.ev("document.querySelector('[data-close]').click()");
     await s.wait(500);
     await island();
-    const yard=await find('Shipyard');
+    const yard=await find('Shipyard',[.72,.65]);
     await s.tap(...yard,true);
     await s.wait(500);
     assert.equal(await s.ev("document.querySelector('.isle-place[aria-current]').dataset.place"),'yard');
@@ -168,4 +171,5 @@ try {
 } finally {
   await s.close();
   server.close();
+  taught.server.close();
 }
