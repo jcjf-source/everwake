@@ -295,6 +295,14 @@ test('The first fight keeps its numbers, the first sea takes half the weight and
   const deep=meet({...s,kills:9,chains:3},patrol(3));
   assert.equal(deep.foe,Math.round((first.foe+3*14+3*3+3*4)*1.3));
   assert.equal(deep.rival.power,1+3*2+4);
+  // The fifth sea is met before a flagship can be paid for, so the first tide's patrols there add 2 attack. The
+  // sixth, the next tide and the guardians keep their full weight.
+  const old=(sea,extra)=>1+(sea+extra)*2+Math.min(sea+extra,6)+1;
+  assert.equal(meet({...s,kills:9,chains:4},patrol(4)).rival.power,1+4*2+2);
+  assert.equal(meet({...s,kills:9,chains:5},patrol(5)).rival.power,old(5,0));
+  assert.equal(meet({...s,kills:9,chains:4,season:1},patrol(4)).rival.power,old(4,2));
+  assert.equal(meet({...s,kills:9,chains:2,season:1},patrol(2)).rival.power,old(2,2));
+  assert.equal(meet({...s,kills:9,chains:4},{kind:'corsair',sea:4,type:'boss'}).rival.power,1+4*2+4);
   // One tide on, the first sea is no longer a lesson.
   assert.ok(meet({...s,season:1,kills:40},patrol(0)).rival.power>later.rival.power+2);
   // A reefstalker asks for a single bow hit only where a starter has one.
