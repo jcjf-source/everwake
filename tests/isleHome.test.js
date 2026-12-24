@@ -60,6 +60,7 @@ test('a page opened from another opens at home whenever it does at the ordinary 
 test('a building’s page leads to the list of all the repairs',()=>{
   assert.match(placeHome(home(1,{bank:900}),'forge'),/data-tab="harbour".*0 of 11/s);
   assert.doesNotMatch(placeHome(home(),'forge'),/data-tab="harbour"/);
+  assert.match(placeHome(home(),'forge',undefined,true),/data-tab="harbour"/,'or with everything shown');
 });
 
 test('whatever a place opens on, a button there leads to each of its pages',()=>{

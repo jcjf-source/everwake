@@ -195,3 +195,13 @@ test('every hull lies at the quay with both lines fast, and the foam where she m
   mooring.move(new THREE.Object3D(), 0);
   assert.equal(mooring.group.visible, false, 'no lines while she is still coming in');
 });
+
+test('a finger just off a building opens the nearest one', async () => {
+  const { nearest } = await import('../src/render/isle/controller.js');
+  // The workshop is ten pixels up, the shipyard one to the right.
+  const at = (dx, dy) => dx >= 1 ? 'yard' : dy <= -10 ? 'forge' : null;
+  assert.equal(nearest(at, 11), 'yard');
+  assert.equal(nearest(at), null, 'a mouse has to be on it');
+  assert.equal(nearest((dx, dy) => dx === 0 && dy === 0 ? 'chart' : 'yard', 11), 'chart');
+  assert.equal(nearest(() => null, 11), null);
+});
