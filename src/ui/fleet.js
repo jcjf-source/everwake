@@ -82,6 +82,17 @@ export function fleetPanel(dialog,options,show) {
   if (mode==='lookout') consult();
   const layout={selected:null,group:'all'};
   const get=selector=>dialog.querySelector(selector);
+  // Away from the quay with a course in mind. The Leviathan may come up first
+  // (systems/surfacing.js): fight here, and the course is on the map after.
+  function putOut(to) {
+    if (!s.shore) return true;
+    if (!run('cast')) return false;
+    if (!s.battle) return true;
+    options.plot(to);
+    options.sfx.play('setOut');
+    show();
+    return false;
+  }
   dialog.classList.add('fleet');
   dialog.insertAdjacentHTML('beforeend',`
     <aside class="fleet-menu"><nav></nav><div class="fleet-pages"></div></aside>
@@ -458,7 +469,7 @@ export function fleetPanel(dialog,options,show) {
       const beacon=d.signalCourse && w.chart.marks.find(m=>m.id===d.signalCourse && m.type==='signal');
       const target=beacon && s.bells && charted(game,beacon) && !s.signals?.[beacon.id]?beacon.at:
         coastRoutes(game).find(r=>r.id===d.landfall)?.at;
-      if (!target || !seaPath(w,s,target) || (s.shore && !run('cast'))) return true;
+      if (!target || !seaPath(w,s,target) || !putOut(target)) return true;
       if (!run('course',target)) return true;
       options.plot(target);
       options.sfx.play('setOut');
@@ -469,14 +480,14 @@ export function fleetPanel(dialog,options,show) {
       const lead=d.lead, island=lead.includes('.')?lead.split('.')[0]:null;
       if (island && island===s.shore) {mode='island';pages.scrollTop=0;show();return true;}
       const target=island?port(w,island).landing.water:w.chart.marks.find(m=>m.id===lead).at;
-      if (s.shore && !run('cast')) return true;
+      if (!putOut(target)) return true;
       map.centre();
       pages.scrollTop=0;
       select(target,true);
       return true;
     }
     if ('wreck' in d) {
-      if(s.shore && !run('cast')) return true;
+      if(!putOut(s.flotsam.at)) return true;
       map.centre();
       pages.scrollTop=0;
       select(s.flotsam.at,true);
@@ -568,7 +579,12 @@ export function fleetPanel(dialog,options,show) {
       mode='view';
       pages.scrollTop=0;
     }
-    if (id==='cast') { options.sfx.play('setOut');dialog.close();return true; }
+    if (id==='cast') {
+      options.sfx.play('setOut');
+      if (s.battle) show();
+      else dialog.close();
+      return true;
+    }
     if (id==='land' || id==='tow' || id.startsWith('passage.') || id.startsWith('escort.')) {
       chosen=undefined;
       dest=route=null;

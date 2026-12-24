@@ -248,6 +248,7 @@ function chainHint({state,order}) {
 export function tip(p) {
   if(p.reason) return p.reason;
   if(p.next.outcome==='lost') return (p.breach?'Wake breach · ':'')+(p.state.cardOrders===true?'These orders':'This course')+' will sink your ship.';
+  if(p.state.hold && p.next.hp===1 && p.hurt) return 'Your hull stops at 1. The Leviathan cannot sink you here.';
   if(p.next.saved && !p.state.saved) return 'Heartwood will save you on 1 hull. It only works once per battle.';
   if(p.breach) return (p.breaches>1?p.breaches+' breaches':'Breach at 100 Wake')+' · '+(9*p.breaches)+' damage from below';
   if(p.next.outcome==='won') return 'Sinking shot · their return fire will fall silent.';
@@ -490,6 +491,7 @@ export function movieState(p,seq,frame,replay,paused) {
   if(b.struck && p.damage) msg+=' · '+STATIONS[p.damage]+(p.next.faults.includes(p.damage)?' damaged':' repaired');
   if(b.struck && p.growth) msg+=' · Vines +'+p.growth;
   if(b.breached) msg='Breach · −'+(9*p.breaches)+' hull';
+  if(p.next.outcome==='dived' && b.sink>0) msg='The Leviathan dives';
   if(b.struck && (!p.breach || b.breached) && p.next.saved && !p.state.saved) msg='Heartwood · survived on 1 hull';
   text(get('narration'),(replay?'Replay · ':'')+msg);
 }
@@ -507,7 +509,7 @@ export function impacts(view,p,frame) {
   const foe=!b.breached && !enemy;
   const loss=p.hurt+p.toll+p.drag;
   const saved=p.next.saved && !p.state.saved && (b.breached || enemy && !p.breach);
-  const label=saved?'1 hull':b.breached?'−'+(9*p.breaches):enemy?loss?'−'+loss:p.blast?'Guard':'Clear':volley.dealt?'−'+volley.dealt:'Miss';
+  const label=saved || enemy && p.state.hold && p.next.hp===1?'1 hull':b.breached?'−'+(9*p.breaches):enemy?loss?'−'+loss:p.blast?'Guard':'Clear':volley.dealt?'−'+volley.dealt:'Miss';
   if(!host.firstChild) host.append(document.createElement('strong'));
   const el=host.firstElementChild;
   text(el,label);

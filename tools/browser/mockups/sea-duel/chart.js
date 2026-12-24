@@ -192,7 +192,7 @@ export function chart(canvas,{paintCourse=drawInk,bounds=framing,design,waterTin
     c.rotate(-yaw);
     if(phase!=='over') paintCourse(c,p,!!beat);
     for(const foe of [false,true]) {
-      if(phase==='over' && (foe?p.next.foe:p.next.hp)===0) continue;
+      if(phase==='over' && ((foe?p.next.foe:p.next.hp)===0 || foe && p.next.outcome==='dived')) continue;
       const {hit,sink}=roll(exchange,beat,foe);
       ship(c,(foe?p.enemy:p.sail)(t),foe,sink,hit,plans[Number(foe)]);
     }

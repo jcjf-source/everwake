@@ -63,6 +63,6 @@ export function deckSound(s,id) {
     if (!s.finished && stage!=='Close' && wakeWord(s.wake)==='Close') sfx.play('dread',320);
     // The view of the broken chain, and of the first morning, brings its own (battleCues.js).
     if (outcome==='won' && s.chains===chain) sfx.play(b?.kind==='leviathan' && s.finished?'seaBelow':'win',380);
-    if (outcome==='sunk') sfx.play('seaBelow',310);
+    if (outcome==='sunk' || outcome==='dived') sfx.play('seaBelow',310);
   };
 }

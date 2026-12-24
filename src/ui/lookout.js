@@ -5,6 +5,7 @@ import { STATIONS } from '../bells/cards.js';
 import { seaBrief } from './seaRules.js';
 import { SEAS } from '../data/archipelago.js';
 import { SEA_REPORTS } from '../data/seaReports.js';
+import { SURFACING } from '../systems/surfacing.js';
 import { LEGENDS, revealed } from '../data/legends.js';
 import { convoyFoe } from '../data/convoys.js';
 import { FOES, LANES, targetLanes } from '../systems/naval.js';
@@ -113,6 +114,7 @@ export function lookoutPage(s,book,yard,back,arrival) {
     <div class="foe-signals"><span><small>Health</small>${a.health}</span>
       <span><small>Armour</small>${a.armour}</span>${a.rival?'<span><small>Phases</small>'+a.rival.stages+'</span>':'<span><small>Weak point</small>'+FOES[m.kind].weak+'</span>'}</div>
     <p class="lookout-tip">${a.rival?a.rival.style:advice}${!a.rival && m.type==='boss' && m.sea===0?' Ride the breaker with an intact bow to avoid 4–6 drag.':''}</p>
+    ${m.type==='abyss' && s.surfaced==='scarred'?'<p class="lookout-tip"><b>Scarred.</b> Your crew took a plate off its flank when it surfaced. It has '+SURFACING.scar+'% less hull, counted above.</p>':''}
     ${seaBrief(a.rival?Math.min(5,m.sea):m.sea,arrival,s)}
     ${needs(s,a,yard)}
     ${a.rival?bellsReport(s,a,arrival):`<h4>${FOES[m.kind].attack} · ${a.power} per red lane on opening fire</h4>

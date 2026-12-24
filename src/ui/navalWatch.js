@@ -8,6 +8,7 @@ import { intentText, phaseName, heart, submerged } from '../systems/navalIntents
 import { breakerText } from '../systems/breakers.js';
 import { chainText, RESONANCE } from '../systems/fallingChain.js';
 import { armourRating } from '../systems/seaThreat.js';
+import { SURFACING, holdOf, scarAt } from '../systems/surfacing.js';
 import { deck } from './navalDeck.js';
 
 const paths={
@@ -116,10 +117,13 @@ function signals(s,menu,forecast,escort) {
   let warning='';
   if(!s.ranks && s.wake>=70) warning='Powder risks a breach';
   else if (menu.some(o=>o.risk)) warning=b.kind==='leviathan'
-    ? (s.hull<=10?'! May sink you · −10 hull':'! Shots risk −10 hull') : '! Shots risk a breach';
+    ? (s.hull<=10 && !holdOf(s)?'! May sink you · −10 hull':'! Shots risk −10 hull') : '! Shots risk a breach';
   const tender=!escort?'':!s.convoy.hp?'The tender has turned back':escortLoss
     ? 'Tender −'+escortLoss+' · Cover lane '+(b.escortLane+1)+' or signal':'Tender safe this round';
-  return (warning?'<b class="sea-warning">'+warning+'</b>':'')
+  const hold=holdOf(s),mark=scarAt(b.maxHp),cut=SURFACING.scar+'% less hull in the last fight';
+  const surfacing=!hold?'':'<b class="sea-iron">It dives after round '+hold+' · It can’t sink you</b><b class="sea-iron">'+
+    (b.hp<=mark?'Scarred · '+cut:'Bring it to '+mark+' to scar it · '+cut)+'</b>';
+  return surfacing+(warning?'<b class="sea-warning">'+warning+'</b>':'')
     +regionalSignal(s,forecast)
     +(attack?'<b class="sea-intent">'+attack+'</b>':'')
     +(wave?'<b class="sea-breaker">'+breakerText(wave)+'</b>':'')

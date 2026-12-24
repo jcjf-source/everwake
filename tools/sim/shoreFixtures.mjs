@@ -4,6 +4,7 @@ import { REGIONS } from '../../src/data/archipelago.js';
 import { createTurnSystem } from '../../src/core/game.js';
 import { serializeGame, restoreGame } from '../../src/systems/persistence.js';
 import { mooring } from '../../src/world/seaChart.js';
+import { SURFACING } from '../../src/systems/surfacing.js';
 import { startAtHarbour } from '../previewReach.js';
 
 const turns=createTurnSystem();
@@ -26,6 +27,8 @@ export function launchFixture(seed='landfall') {
     issueOrder(g,'commission');
     const s=g.ship;
     s.chains=sea;
+    // The Leviathan has been and gone, so a cast-off is only that. (tests/surfacing.test.js takes this away.)
+    if(sea>=SURFACING.chains) s.surfaced='dived';
     s.kills=97;
     s.bank=520;
     for(const row of REGIONS.slice(0,sea)) {

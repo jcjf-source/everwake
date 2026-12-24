@@ -3,7 +3,8 @@ import { SNAP } from '../render/anchorFall.js';
 
 /**
  * Which sounds mark the turning points of a card battle and what follows it: pure. The shots and the blows of a
- * turn belong to its playback (four-bells/playback.js). Each cue is [name, delay in ms, variant] for sfx.play.
+ * turn belong to its playback (four-bells/playback.js). The surfacing (systems/surfacing.js) ends with no battle
+ * left, as a defeat does, and the same sound: the Leviathan going under. Each cue is [name, delay in ms, variant] for sfx.play.
  */
 
 /** What of a ship's state can turn a battle. Read it before an order and after. */

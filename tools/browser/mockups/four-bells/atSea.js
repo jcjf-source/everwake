@@ -12,6 +12,7 @@ import { availableDeed, DEEDS, known } from '../../../../src/bells/rewards.js';
 import { RARITY } from '../../../../src/bells/patterns.js';
 import { firstPass } from '../../../../src/bells/firstPass.js';
 import { BELLS, STATIONS } from '../../../../src/bells/cards.js';
+import { SURFACING, scarAt } from '../../../../src/systems/surfacing.js';
 import { get } from './hud.js';
 import { art } from './art.js';
 import { face } from './hand.js';
@@ -44,6 +45,11 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
   intent.id='enemyMove';
   get('enemyOrder').after(intent);
   document.body.classList.add('campaign');
+  // The surfacing: how long it lasts and what it is worth, for as long as it lasts.
+  const watch=document.createElement('div');
+  watch.id='surfacing';
+  watch.hidden=true;
+  get('conditions').before(watch);
   label('fleet',trial?'Back to yard':'Pause',trial?'anchor':'pause');
   label('dock','Ship','anvil');
   label('example','Hint','stars');
@@ -55,6 +61,19 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
     document.body.classList.add('practice');
   }
   function back() { get('done').onclick=close; }
+  function surfacing(p,over) {
+    const {hold,round,maxFoe}=p.state;
+    watch.hidden=!hold || over;
+    if(watch.hidden) return;
+    const mark=scarAt(maxFoe),cut=SURFACING.scar+'% less hull in the last fight';
+    const left=hold-round;
+    watch.innerHTML=`<b>Turn ${round} of ${hold}</b> · ${left?'It dives after turn '+hold:'It dives after this turn'} · It can’t sink you
+      <span>${p.state.foe<=mark?'Scarred · '+cut:'Break at '+mark+' to scar it · '+cut}</span>`;
+    get('reader').textContent+=' '+watch.textContent.replace(/\s+/g,' ');
+  }
+  const surfacingRules=s=>`<p><b>You can’t win this fight or lose it.</b> The Leviathan dives after ${s.hold} turns. Your hull stops at 1, and the dock is still alongside for repairs.</p>
+    <p><b>Leave a scar.</b> Bring it down to ${scarAt(s.maxFoe)} hull to break its first phase. It will then have ${SURFACING.scar}% less hull when you fight it at the red eye.</p>
+    <p><b>Or break away.</b> Choose Pause, then Break away. You keep your cargo. It won’t come up again this tide.</p>`;
   const returnButton='<button id="done" class="primary">Back aboard</button>';
   let opening;
   function forecast(p,over=false) {
@@ -93,7 +112,7 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
       const key=guide.card?'card':'ship';
       if(guide[key]) rack.querySelector('[data-'+key+'="'+guide[key]+'"]')?.classList.add('suggested');
     }
-    get('again').hidden=p.next.outcome!=='lost';
+    get('again').hidden=!['lost','dived'].includes(p.next.outcome);
     get('dock').classList.remove('vacant');
     get('upgrades').hidden=!mods.length;
     get('upgrades').textContent=String(mods.length);
@@ -114,20 +133,34 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
       get('resultLine').textContent='Practice · '+get('resultLine').textContent;
     } else if(over && p.next.outcome==='lost') get('report').textContent=port.read().note;
     signals(p,over);
+    surfacing(p,over);
+    if(over && p.next.outcome==='dived') {
+      const scar=p.next.foe<=scarAt(p.next.maxFoe);
+      get('again').textContent='Keep sailing';
+      get('resultLine').textContent='Turn '+p.state.round+' · '+(scar?'Scarred':'No scar');
+      get('result').textContent='The Leviathan dives';
+      get('report').textContent=port.read().note;
+    }
+  }
+  // Said once, before the first card.
+  function greet(p) {
+    if(!p.state.hold || history.length || p.state.round>1 || p.state.deck.traded) return;
+    open('The Leviathan surfaces',surfacingRules(p.state),'<button id="done" class="primary">To your stations</button>');
+    back();
   }
   function pause(p,over) {
     if(trial) return port.close(history);
-    const left=p.next.outcome==='lost';
+    const left=['lost','dived'].includes(p.next.outcome),{hold}=p.state;
     if(over && left) return port.close();
     open('Captain’s orders',`<p>${p.state.rival.name} · ${SEAS[p.state.sea].name}</p>
       <p>Committed turns, trades and unclaimed spoils are saved in this tab. You can return to the map and resume through ship orders. Unplayed plans will be cleared.</p>
-      ${over?'':`<h3>Withdraw</h3><p>Give up this fight and lose ${ship.cargo?ship.cargo+' cargo':'any cargo'}${ship.convoy?' and your convoy':''}. The pilots return your fleet to Lantern Isle.</p>`}`,
-      (over?'':'<button id="withdraw">Withdraw</button>')+'<button id="toMap">Pause on map</button>'+returnButton);
+      ${over?'':hold?`<h3>Break away</h3><p>The Leviathan won’t follow. You keep your cargo${p.state.foe<=scarAt(p.state.maxFoe)?' and the scar stays':', but it goes without a scar'}. It won’t come up again this tide.</p>`:`<h3>Withdraw</h3><p>Give up this fight and lose ${ship.cargo?ship.cargo+' cargo':'any cargo'}${ship.convoy?' and your convoy':''}. The pilots return your fleet to Lantern Isle.</p>`}`,
+      (over?'':'<button id="withdraw">'+(hold?'Break away':'Withdraw')+'</button>')+'<button id="toMap">Pause on map</button>'+returnButton);
     back();
     get('toMap').onclick=port.close;
     if(!over) get('withdraw').onclick=()=>{
       const b=get('withdraw');
-      b.textContent='Confirm withdrawal';
+      b.textContent=hold?'Confirm: break away':'Confirm withdrawal';
       b.onclick=()=>{if(port.run('flee')) port.close();};
     };
   }
@@ -170,7 +203,7 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
       Outside the stripes, expect ${s.bow} damage within ${s.reach} m. Guard absorbs damage. If a striped attack gets through, the targeted station breaks.</p>
       ${move?`<p><b>${move.name}.</b> ${move.advice} The red course is set before you play any cards.</p>`:''}
       ${r.armour?`<p>Armour blocks up to ${r.armour} on the first hit each turn. A shot from behind bypasses it.</p>`:''}`;
-    open('Four Bells',`${rules}
+    open('Four Bells',`${s.hold?surfacingRules(s):''}${rules}
       ${trial?'<p><b>Sea trial.</b> Return to the yard at any time. The voyage, your silver and your rewards stay untouched.</p>':''}
       ${tacticsGuide(p)}
       ${r.stages>1?`<p><b>Phase ${phaseOf(s)+1}/${r.stages}.</b> ${threshold(s)?'At '+threshold(s)+' hull the enemy breaks off. Both sides stop firing until the next hand.':'Sink this foe to win.'} Each phase adds 2 attack.</p>`:''}
@@ -236,5 +269,5 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
     if(c.board) return 'Try Board → '+(cardOrders?'':BELLS[i]+' → ')+c.name+' · '+c.effect;
     return 'Try '+c.name+' at '+BELLS[i]+' · '+c.effect;
   }
-  return {status,forecast,guide,pause,gear,prize,hint};
+  return {greet,status,forecast,guide,pause,gear,prize,hint};
 }

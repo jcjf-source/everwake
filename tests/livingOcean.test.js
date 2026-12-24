@@ -11,7 +11,7 @@ import { dangerAt, seaStep, thunderAt } from '../src/world/seaHazards.js';
 import { weatherStep } from '../src/world/seaWeather.js';
 import { actions, changeCourse, pace, plan, plotIntercept, tap } from '../src/ui/sailing.js';
 import { courseLabel, dangerText } from '../src/ui/seaOutlook.js';
-import { activeTracks, leviathan, roamingContact, roamer, roamers, seaMark, WASH } from '../src/world/seaLife.js';
+import { activeTracks, leviathan, roamingContact, roamer, roamers, seaMark, washOf } from '../src/world/seaLife.js';
 import { fleetOrders } from '../src/systems/fleet.js';
 import { example } from '../src/bells/example.js';
 import { resume } from '../src/bells/encounter.js';
@@ -402,7 +402,7 @@ test('old station captains can meet the same hunter, with no forged kills or dis
 test('the Leviathan crosses the route, hits on entry and leaves a quiet passage to the finale',()=>{
   const g=ship(),s=g.ship;
   s.chains=1;
-  const mile=294,shadow=leviathan(w,s,mile);
+  const WASH=washOf(s),mile=294,shadow=leviathan(w,s,mile);
   const from=hexesInRange(shadow.at,WASH+1).find(h=>w.isSailable(h) && hexDistance(h,shadow.at)>WASH &&
     hexDistance(h,leviathan(w,s,mile-1).at)>WASH && hexNeighbors(h).some(n=>hexDistance(n,shadow.at)===WASH && w.isSailable(n)));
   const to=hexNeighbors(from).find(h=>w.isSailable(h) && hexDistance(h,shadow.at)===WASH);

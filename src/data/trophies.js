@@ -34,9 +34,21 @@ export const LORD_INSIGHT = Object.freeze({ inner: 40, mid: 80, deep: 120 });
 /** How much less (percent) a step stirs the land in a country whose lord has fallen. */
 export const CALM = 25;
 
+/**
+ * The one trophy no country's lord leaves. A save records it apart from theirs (`progress.reach`), and every build
+ * gives it the same effect, so that a fight saved in one loads in another. Its words and picture come with
+ * `describeTrophy`; until then it has none, and the Pack doesn't list it.
+ */
+const others = { blackScale: trophy('', '', { stats: { defense: 1 } }) };
+export const describeTrophy = (id, words) => (others[id] = Object.freeze({ ...others[id], ...words }));
+export const trophyDef = (id) => TROPHIES[id] ?? others[id];
+
+/** Every trophy a character holds: the lords' (`progress.trophies`), then that one. */
+export const heldTrophies = (progress) => [...(progress?.trophies ?? []), ...(progress?.reach?.leviathan === true ? ['blackScale'] : [])];
+
 const sum = (held, of) => {
   const out = {};
-  for (const id of held ?? []) for (const [k, n] of Object.entries(TROPHIES[id]?.[of] ?? {})) out[k] = (out[k] ?? 0) + n;
+  for (const id of held ?? []) for (const [k, n] of Object.entries(trophyDef(id)?.[of] ?? {})) out[k] = (out[k] ?? 0) + n;
   return out;
 };
 
