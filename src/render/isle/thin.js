@@ -17,23 +17,34 @@ export function large(position, index, least, keep = () => false) {
     while (piece[i] !== i) i = piece[i] = piece[piece[i]];
     return i;
   };
+  // The earlier point stands for both, so that one pass forward settles who stands for whom.
+  const join = (a, b) => {
+    if (a < b) piece[b] = a;
+    else piece[a] = b;
+  };
   for (let i = 0; i < index.length; i += 3) {
-    const a = first(index[i]);
-    piece[first(index[i + 1])] = a;
-    piece[first(index[i + 2])] = a;
+    join(first(index[i]), first(index[i + 1]));
+    join(first(index[i + 1]), first(index[i + 2]));
   }
-  const low = new Float32Array(position.length).fill(Infinity), high = new Float32Array(position.length).fill(-Infinity), spared = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
-    const p = first(i);
+  const low = new Float32Array(position), high = new Float32Array(position), stays = new Uint8Array(n);
+  for (let i = 0, j = 0; i < n; i++, j += 3) {
+    const p = piece[i] = piece[piece[i]], q = 3 * p;
+    if (keep(i)) stays[p] = 1;
+    if (p === i || stays[p]) continue;
     for (let k = 0; k < 3; k++) {
-      const v = position[3 * i + k];
-      if (v < low[3 * p + k]) low[3 * p + k] = v;
-      if (v > high[3 * p + k]) high[3 * p + k] = v;
+      const v = position[j + k];
+      if (v < low[q + k]) low[q + k] = v;
+      else if (v > high[q + k]) high[q + k] = v;
+      if (high[q + k] - low[q + k] >= least) stays[p] = 1;
     }
-    if (keep(i)) spared[p] = 1;
   }
-  return index.filter((_, i) => {
-    const p = first(index[i - i % 3]);
-    return spared[p] || Math.max(high[3 * p] - low[3 * p], high[3 * p + 1] - low[3 * p + 1], high[3 * p + 2] - low[3 * p + 2]) >= least;
-  });
+  const kept = new index.constructor(index.length);
+  let m = 0;
+  for (let i = 0; i < index.length; i += 3) {
+    if (!stays[piece[index[i]]]) continue;
+    kept[m++] = index[i];
+    kept[m++] = index[i + 1];
+    kept[m++] = index[i + 2];
+  }
+  return kept.slice(0, m);
 }

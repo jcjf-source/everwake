@@ -16,6 +16,7 @@ import { coastLight } from './voyageSea.js';
 import { BANNERS } from '../data/banners.js';
 import { PROW_SHAPES } from './voyageArt.js';
 import { strikeStage } from './freeCanvas.js';
+import { stageAhead } from './linkAhead.js';
 
 /** Her length and height in model units, bowsprit lantern and pennant included, and where her waterline crosses the picture. */
 const FRAME = Object.freeze({ width: 3.3, height: 2.75, below: 0.42 });
@@ -245,13 +246,17 @@ function surroundings(renderer) {
   return reflect;
 }
 
-function build() {
+const OPTIONS = { antialias: true, alpha: true };
+// A painted hull is a supported path. Three reports an error if it has to discover missing WebGL itself.
+function context() {
   const canvas = document.createElement('canvas');
-  // A painted hull is a supported path. Three reports an error if it has to discover missing WebGL itself.
-  const options = { antialias: true, alpha: true };
-  const context = canvas.getContext('webgl2', options) ?? canvas.getContext('webgl', options);
+  return canvas.getContext('webgl2', OPTIONS) ?? canvas.getContext('webgl', OPTIONS);
+}
+
+function build(context) {
   if (!context) return null;
-  const renderer = new THREE.WebGLRenderer({ canvas, context, ...options });
+  const { canvas } = context;
+  const renderer = new THREE.WebGLRenderer({ canvas, context, ...OPTIONS });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.outputEncoding = THREE.sRGBEncoding ?? renderer.outputEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -408,19 +413,39 @@ function build() {
     draw,
     lost: () => renderer.getContext().isContextLost(),
     dispose: () => strikeStage({ canvas, renderer, scene, others: [around, glowMap] }),
+    strike: () => strikeStage({ renderer, scene, others: [around, glowMap] }),
   };
 }
 
-let stage;
+let stage, coming = null;
 /** The one renderer, made when she is next seen close to; null where she cannot be drawn in 3D. */
 export function skiffStage() {
   if (stage === undefined) {
-    try { stage = SKIFF ? build() : null; } catch (err) { console.warn('Lantern Skiff: using the painted boat', err); stage = null; }
+    try { stage = SKIFF ? build(context()) : null; } catch (err) { console.warn('Lantern Skiff: using the painted boat', err); stage = null; }
   }
   return stage?.lost() ? null : stage;
 }
+/** Can she be drawn now without holding up the page? (Or not at all.) */
+export const skiffReady = () => stage !== undefined;
+/** Make the renderer so that the page doesn't wait for it, to draw her with `options` (as drawSkiff). It need not come
+ * to that: whoever draws her meanwhile, or where this can't be done, has one made at once as always. */
+export function skiffAhead(options) {
+  if (stage !== undefined || !SKIFF) return Promise.resolve();
+  if (coming) return coming;
+  const gl = context();
+  if (!gl) return Promise.resolve();
+  const wanted = () => coming === mine && stage === undefined;
+  const mine = stageAhead(gl, () => build(gl), (made) => made.draw({ width: 16, ...options }),
+    () => new Promise((r) => setTimeout(() => r(wanted()), 12))).then((made) => {
+    if (wanted() && made) stage = made;
+    else made?.dispose();
+    if (coming === mine) coming = null;
+  });
+  return coming = mine;
+}
 /** The ship's screen is closed: give back what the renderer holds. The next look at her makes another. */
 export function releaseSkiff() {
+  coming = null;
   if (!stage) return; // (never made, or it can't be: that need not be found out again)
   stage.dispose();
   stage = undefined;

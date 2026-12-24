@@ -7,7 +7,7 @@ import { REGIONS } from '../src/data/archipelago.js';
 import { BUILDING_IDS } from '../src/data/harbourLevels.js';
 import { harbourPlan } from '../src/systems/harbour.js';
 import { homeTab, pageTabs, shelf } from '../src/ui/fleetTabs.js';
-import { PLACES, homeLine, homeNews, placeButtons, placeHome, placeLine, placePage } from '../src/ui/isleHome.js';
+import { PLACES, dressed, wandererOf, homeLine, homeNews, placeButtons, placeHome, placeLine, placePage } from '../src/ui/isleHome.js';
 
 const start=startAtHarbour('everwake');
 assert.ok(createTurnSystem().perform(start,{type:'fleet',id:'commission'}).ok);
@@ -113,6 +113,14 @@ test('a repair short of drills says how they are earned',()=>{
   const how=/earns a drill/;
   assert.match(placeHome(home(1,{bank:900,trained:99}),'refuge'),how);
   assert.doesNotMatch(placeHome(home(1,{bank:0}),'forge'),how);
+});
+
+test('the wanderer by the fire has what this game has them wear',()=>{
+  const game=structuredClone({progress:start.progress,player:start.player});
+  assert.deepEqual(dressed(wandererOf(game)).gear,['blade','armor']);
+  Object.assign(game.player.inventory.equipped,{weapon:'spear',armor:'scaleCoat',offhand:'kiteShield'});
+  const own=dressed(wandererOf(game));
+  assert.deepEqual([own.gear,own.mail],[['staff','armor','shield'],true]);
 });
 
 test('the great lamp is offered at the lighthouse, once that is finished',()=>{

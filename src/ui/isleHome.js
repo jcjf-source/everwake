@@ -83,7 +83,8 @@ export function homeLine(s) {
 }
 
 /** The wanderer by the fire, in their own colours and with what they carry. */
-const dressed=({look,worn})=>({...wornGear(Object.entries(worn ?? {}).filter(([,id])=>id).map(([slot,id])=>({slot,def:itemDef(id)}))),
+export const wandererOf=game=>({look:game.progress.wanderer,worn:game.player.inventory.equipped});
+export const dressed=({look,worn})=>({...wornGear(Object.entries(worn ?? {}).filter(([,id])=>id).map(([slot,id])=>({slot,def:itemDef(id)}))),
   cloak:wandererColours(look).cloak,lantern:wandererColours(look).lantern});
 
 let lastTrip;
@@ -130,7 +131,7 @@ export function isleHome(dialog,{ship:s,quality,wanderer,ambience,sfx,showAll,go
     },
     highlight(id) { for(const b of dialog.querySelectorAll('.isle-place')) b.classList.toggle('is-pointed',b.dataset.place===id); },
     // (Either can come in the middle of a drawing of the page, or after the dialog has closed.)
-    ready() { drawn=true;later(); },
+    ready() { drawn=true;lost=false;later(); },
     lost() { lost=true;drawn=shown=false;heard=null;sound.close();later(); },
   });
   const pointed=e=>{

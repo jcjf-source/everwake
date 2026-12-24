@@ -7,15 +7,16 @@ import { makeMooring } from './mooring.js';
 import { makePierShip, surface } from './ships.js';
 import { large } from './thin.js';
 import { linkAhead } from '../linkAhead.js';
+import { waveTile, foamTile } from '../seaDetail.js';
 import { makeTide } from './tide.js';
 
 const PEOPLE = ['wanderer', 'look:cloak', 'gear:armor', 'gear:charm'];
 /** On the lighter tiers the water shows a plainer island: only what is this big (metres), and whatever shines (the Cairn
  * shader's surfaces for lamplight, coloured glass and glowing cuts). Which that is, is worked out once for a page. */
-const SEEN = .6, SHINING = [6, 11, 14], kept = new WeakMap();
+const SEEN = .6, SHINING = 1 << 6 | 1 << 11 | 1 << 14, kept = new WeakMap();
 function plainer(geometry) {
   const { index: { array }, attributes } = geometry, { position, bake } = attributes, plain = new THREE.BufferGeometry();
-  if (!kept.has(array)) kept.set(array, large(position.array, array, SEEN, (i) => SHINING.includes(bake.array[4 * i + 2])));
+  if (!kept.has(array)) kept.set(array, large(position.array, array, SEEN, (i) => (SHINING >> bake.array[4 * i + 2] & 1) === 1));
   for (const key in attributes) plain.setAttribute(key, attributes[key]);
   plain.setIndex(new THREE.BufferAttribute(kept.get(array), 1));
   plain.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
@@ -23,6 +24,9 @@ function plainer(geometry) {
 }
 /** The camera's distance for each metre it shows, and its nearest and farthest. */
 const REACH = 2, NEAREST = 14, FARTHEST = 38;
+
+/** What every sea of the dock's is drawn with: worked out once for the page, some 30 ms each on a quick computer. */
+export const AHEAD = [waveTile, foamTile];
 
 /** Stand `camera` so that `view` (visit.js `fit`) fills the free part of `box`. */
 export function pointCamera(camera, { centre, zoom, yaw, pitch }, box) {
@@ -46,7 +50,8 @@ export function createStage(canvas, context, parts, quality, wait = () => new Pr
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(29, 1, .2, 114);
   const { uniforms: u, material } = lighting();
   const lights = makeLights(u), mooring = makeMooring(ties);
-  /** The meshes with a plainer shape for the water, by name: `[mesh, its own, the plainer]`. */
+  /** The meshes with a plainer shape for the water, by name: `[mesh, its own, the plainer]`. Each gets it when it is
+   * first seen there. */
   const doubles = new Map(), light = quality.tier !== 'high';
   const double = (mesh) => {
     doubles.get(mesh.name)?.[2].dispose();
@@ -54,6 +59,7 @@ export function createStage(canvas, context, parts, quality, wait = () => new Pr
   };
   const sea = makeTide(u.time, quality, (on) => {
     lights.mirrored(on);
+    if (on && light) for (const mesh of [...meshes.values(), ship.object]) if (mesh.visible && doubles.get(mesh.name)?.[0] !== mesh) double(mesh);
     for (const [mesh, own, plain] of doubles.values()) mesh.geometry = on ? plain : own;
   });
   const ray = new THREE.Raycaster(), meshes = new Map(), rises = new Map();
@@ -75,7 +81,8 @@ export function createStage(canvas, context, parts, quality, wait = () => new Pr
   // Under way while the ship is built. (She is painted as the island is.)
   const painted = [];
   scene.traverse((o) => { if (o.material) painted.push(o); });
-  const linked = linkAhead(renderer, painted, camera, wait).catch(() => null);
+  const ask = () => { for (const o of painted) renderer.compile(o, camera); };
+  const linked = linkAhead(context, () => { ask(); for (const o of painted) o.material.dispose(); }, wait).catch(() => null);
 
   let ship = null, shipKey = '', targets = [], afloat = 1, shown = null, marked = '', gain = null;
   function fitOut({ id, key, ship: seen }) {
@@ -83,7 +90,6 @@ export function createStage(canvas, context, parts, quality, wait = () => new Pr
     shipKey = key;
     if (ship) { scene.remove(ship.object); ship.dispose(); }
     ship = makePierShip(id, u, seen, { material, light: quality.tier === 'low' });
-    if (light) double(ship.object);
     ship.object.rotation.order = 'YXZ';
     scene.add(ship.object);
     mooring.tie(ship);
@@ -172,11 +178,11 @@ export function createStage(canvas, context, parts, quality, wait = () => new Pr
     /** Everything left to do before the island is first seen, in pieces: `breath` is awaited between them and says
      * whether to go on. */
     async warm(breath = async () => true) {
-      if (light) for (const mesh of meshes.values()) {
+      if (light) for (const mesh of [meshes.get('island'), ship.object]) {
         double(mesh);
-        if (mesh.name === 'island' && !await breath()) return;
+        if (!await breath()) return;
       }
-      (await linked)?.();
+      (await linked)?.(ask);
       // Without that three waits for each shader as it builds it.
       for (const o of painted) {
         const { length } = renderer.info.programs;
