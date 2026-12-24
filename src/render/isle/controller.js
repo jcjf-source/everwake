@@ -11,6 +11,15 @@ export const ARRIVAL = 2.1, RISE = 1.26;
 export const TURN = .9, TIP = [-.17, .32];
 /** Under a finger a miss this close (CSS px) still counts: a building is some 40 px wide on a phone. */
 const NEAR = 11;
+/** What `at(dx, dy)` finds at the point itself, or else closest to it, looked for in rings out to `slack`. */
+export function nearest(at, slack = 0) {
+  let found = at(0, 0);
+  for (let ring = 1; slack && !found && ring <= 4; ring++) {
+    const far = slack * ring / 4;
+    for (let i = 0; !found && i < 12; i++) found = at(far * Math.cos(i * Math.PI / 6), far * Math.sin(i * Math.PI / 6));
+  }
+  return found;
+}
 
 /** The model and the code that draws it, once for the page: a promise while on its way. `early` can still stop it,
  * until the dock itself wants it. `asked`: fetched ahead already on this visit to the harbour. */
@@ -282,10 +291,7 @@ export function makeIsle({ canvas, horizon, host, tip, reset, activate, label, h
 
   function pick(x, y, slack = 0) {
     const r = canvas.getBoundingClientRect();
-    const at = (dx, dy) => destination(stage.hit((x + dx - r.left) / r.width, (y + dy - r.top) / r.height), visit);
-    let found = at(0, 0);
-    for (let i = 0; slack && !found && i < 8; i++) found = at(slack * Math.cos(i * Math.PI / 4), slack * Math.sin(i * Math.PI / 4));
-    return found;
+    return nearest((dx, dy) => destination(stage.hit((x + dx - r.left) / r.width, (y + dy - r.top) / r.height), visit), slack);
   }
   function hover(item, x, y) {
     const id = item?.station ?? '';

@@ -71,7 +71,8 @@ async function find(name,near) {
   for(let j=1;j<14;j++) for(let i=1;i<18;i++) all.push([i/18,j/14]);
   const far=([x,y])=>Math.hypot((x-near[0])*r.w,(y-near[1])*r.h);
   for(const [i,j] of all.sort((p,q)=>far(p)-far(q))) {
-    const x=r.x+r.w*i,y=r.y+r.h*j;
+    // (A touch lands on a whole pixel.)
+    const x=Math.round(r.x+r.w*i),y=Math.round(r.y+r.h*j);
     if(await point(x,y,2)===name && await point(x+1,y,10)===name) return [x,y];
   }
   assert.fail(name+' can be pointed at on the island');
@@ -163,13 +164,17 @@ try {
     assert.equal(await s.ev("document.querySelector('.isle-place[aria-current]').dataset.place"),'yard');
 
     // Losing the picture leaves the ordinary dock, with every page on it.
-    await s.ev("document.querySelector('.isle-model').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()");
+    await s.ev("(window.__gone=document.querySelector('.isle-model').getContext('webgl2').getExtension('WEBGL_lose_context')).loseContext()");
     await wait("!document.querySelector('.isle-place')",'the ordinary tabs come back');
     assert.equal(await drawn(),false);
     assert.ok(await s.ev("document.querySelectorAll('#voyage .fleet-menu nav button').length>=5"));
     await tap('#voyage [data-tab=harbour]');
     assert.equal(await page(),'harbour');
     await shot(name+'-lost');
+    // And it comes back with the picture.
+    await s.ev('window.__gone.restoreContext()');
+    await wait("!!document.querySelector('.isle-place') && document.querySelector('#voyage').hasAttribute('data-isle')",'the island comes back');
+    assert.equal(await page(),'harbour');
     console.log('ok',name,part ?? '');
   }
 
