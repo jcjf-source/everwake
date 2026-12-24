@@ -20,7 +20,7 @@ import { actions as shoreActions, islandStatus } from '../src/ui/shore.js';
 import { actions as seaActions, plan } from '../src/ui/sailing.js';
 import { departure, seaOpened } from '../src/ui/firstChain.js';
 import { islandPage } from '../src/ui/island.js';
-import { tabShown } from '../src/ui/fleet.js';
+import { tabShown } from '../src/ui/fleetTabs.js';
 import { dockHulls } from '../src/ui/shipwright.js';
 
 const start=startAtHarbour('everwake'),turns=createTurnSystem();
