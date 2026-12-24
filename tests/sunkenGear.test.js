@@ -142,7 +142,7 @@ test('the lead line frees a snare and its preview never spends a real charge',()
     assert.ok(aim.direct);
     assert.ok(issue(s,'leadline'));
     assert.equal(s.damage[0],false);
-    assert.equal(s.battle.charges.leadline,0);
+    assert.equal(s.battle.charges.leadline,1);
     assert.equal(lanes(s.battle)[2],weak);
     assert.equal(aim.loss,incoming(s).loss);
   }

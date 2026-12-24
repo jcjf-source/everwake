@@ -7,7 +7,7 @@ import { recoverGear } from '../bells/salvage.js';
 import { hullTraining, SPECIALISE_WINS, VETERAN_WINS } from '../bells/progression.js';
 import { canTune } from '../bells/tuning.js';
 import { answerSignal, guideOrders, hails, signalOptions, spendWatch, useGuide } from './seaSignals.js';
-import { onCoast, coastObjective, sentriesToGo } from './firstChain.js';
+import { onCoast, coastObjective, hasDock, prizeHeld, sentriesToGo } from './firstChain.js';
 import { hashInts } from '../core/rng.js';
 import { SEAS, REGIONS, regionOf, flagship, portName, docksNeeded, inWords, inText, withThe, asStart } from '../data/archipelago.js';
 import { capacity, fitted, PARTS, HULLS } from '../data/shipyard.js';
@@ -20,6 +20,9 @@ import { commission, yardOrders, refit, berthOrder as choice } from './shipyard.
 import { engageFleet, FOES, issue, orders, maxHull } from './naval.js';
 import { callSign, engagement, readiness } from './seaReadiness.js';
 import { lastWatch } from './lastWatch.js';
+import { SURFACING, dive, holdOf, surfaces } from './surfacing.js';
+import { settleUp } from './homecoming.js';
+import { SCALE } from '../data/blackScale.js';
 import { startBattle } from './battleFlow.js';
 import { companyOrders, crewCommand, partyOrders } from './company.js';
 import { OFFICERS, officerAt, recruited } from '../data/company.js';
@@ -112,7 +115,7 @@ export function siteOrders(game) {
     const enemies=foes.map(id=>ENEMY_TYPES[id].name).join(' + ');
     const nearby=near(site.at,game.player.position);
     return { ...site, foes, done, needs, nearby, enemies,
-      hint:done ? (site.index===1 && s.deeds?.includes(s.shore)?'Deed done':'Cleared') : needs ? (sentriesToGo(s)===2?'Beat both sentries first':'Beat a sentry first') : site.index ? enemies : 'Supplies and dive chart' };
+      hint:done ? (site.index===1 && s.deeds?.includes(s.shore)?'Deed done':'Cleared') : needs ? (sentriesToGo(s)===2?'Beat both sentries first':'Beat a sentry first') : site.index ? enemies : '+1 repair kit · Heals up to 20' };
   });
 }
 
@@ -143,7 +146,8 @@ export function fleetOrders(game) {
     }
     for (const t of siteOrders(game)) {
       if (!t.done && !t.needs && t.nearby) list.push(choice('site.'+t.index,t.name,t.hint));
-      if (t.index===0 && !t.done && t.nearby && !s.sites.some(id=>id.startsWith(s.shore+'.'))) {
+      // No oath on a captain's first island: nothing yet says what one is worth.
+      if (t.index===0 && !t.done && t.nearby && (!s.bells || hasDock(s)) && !s.sites.some(id=>id.startsWith(s.shore+'.'))) {
         list.push(choice('swear',STORIES[s.shore].oath,oathAt(s.shore).text));
       }
     }
@@ -271,8 +275,16 @@ function resolveSea(game,a) {
   const report=b.bells?sailBells(s,a):issue(s,id);
   if (!b.bells) s.note=report.text;
   if (!report.outcome) return;
+  if (key===SURFACING.id) {
+    // Neither a win nor a loss. A lantern's extra hand, the hold and the
+    // log of the last defeat are all as they were.
+    s.battle=s.quarry=null;
+    s.note=dive(s,b,report.outcome!=='dived');
+    return;
+  }
   if(b.bells) spendWatch(s);
-  if(report.hits) Object.assign(watch,{bells:true,cause:'salvo',hits:report.hits,hull:report.hull});
+  if(report.hits) Object.assign(watch,{bells:true,cause:'salvo',hits:report.hits,hull:report.hull,
+    ...(report.strike?{strike:report.strike}:{})});
   s.battle=null;
   s.quarry=null;
   if (report.outcome!=='won') {
@@ -284,6 +296,8 @@ function resolveSea(game,a) {
     return;
   }
   s.kills++;
+  // (A first tide's chains and Leviathan are paid in insight too, once to a character.)
+  const home=()=>{const paid=settleUp(game);return paid?' +'+paid.insight+' insight, banked.'+(paid.leviathan?' '+SCALE.name+' is yours to keep.':''):'';};
   if(seaGift(s,'floe')) s.wake=Math.max(0,s.wake-6);
   if(seaGift(s,'mint')) s.hull=Math.min(maxHull(s),s.hull+2);
   const trained=winsOn(s);
@@ -295,7 +309,7 @@ function resolveSea(game,a) {
     const pay=35+s.chains*20;
     s.chains++;
     s.bank+=pay;
-    s.note=asStart(withThe(sea.boss))+' fell. Chain '+s.chains+' broken. +'+pay+' silver. '+objective(s);
+    s.note=asStart(withThe(sea.boss))+' fell. Chain '+s.chains+' broken. +'+pay+' silver.'+home()+' '+objective(s).replace(/[^.]$/,'$&.');
     refuelAfterBoss(game);
   } else if (key==='abyss') {
     s.finished=true;
@@ -305,7 +319,7 @@ function resolveSea(game,a) {
     s.victories++;
     s.bank+=250;
     s.taken.push(key);
-    s.note='The Leviathan sinks. The chains are gone. +250 silver. Return to Lantern Isle to choose another tide.';
+    s.note='The Leviathan sinks. The chains are gone. +250 silver.'+home()+' Return to Lantern Isle to choose another tide.';
   } else if (key.startsWith('legend-')) {
     const story=LEGENDS[seaMark(w,s,key).sea];
     // The fitting is already aboard when the legend returns next tide.
@@ -334,7 +348,7 @@ function resolveSea(game,a) {
       s.bounty=null;
     }
     if (!s.finished && s.wake>=70) s.note+=' Hunters are closing.';
-    if ((seaPrize(s)?.count??0)>prizes) s.note+=' Choose a fitting under Prizes.';
+    if ((seaPrize(s)?.count??0)>prizes) s.note+=prizeHeld(s)?' A fitting waits for you at your first dock.':' Choose a fitting under Prizes.';
   }
   if(report.loot) s.note+=' '+report.loot;
   if(s.bells) {
@@ -434,7 +448,7 @@ function finishSite(game,t) {
     s.note=portName(s.shore)+' secured. +'+pay+' silver and cargo banked. Your crew can repair here. +1 drill.'
       +(key && !s.recruits?.includes(key)?' '+OFFICERS[key].name+' comes aboard with an unlit lantern. See Log.':'');
     if(s.bells && !s.season && s.sites.filter(id=>id.endsWith('.3')).length===1)
-      s.note+=' Tune a hull card for free at the dock.';
+      s.note+=' Improve a ship card for free at the dock.';
     if (promised) {
       s.sworn=s.sworn.filter(id=>id!==s.shore);
       s.honours??=[];
@@ -531,6 +545,7 @@ export function fleetApply(game,a) {
     s.note=s.quiet?'Running quiet. Slower passages lower Wake, skirt patrols and favour fair weather.':'Full sail. Direct course, full speed.';
   }
   else if (id==='cast') {
+    const safe=secure(s);
     p.position={...s.at};
     s.shore=null;
     s.bow=0;
@@ -538,6 +553,10 @@ export function fleetApply(game,a) {
     s.trip++;
     s.crossing=0;
     s.note=onCoast(s) && !s.miles?'Tap the compass to plot for Gull Rock, or choose open water.':'Tap nearby water once. Tap farther water or land twice.';
+    if (surfaces(s,safe)) {
+      engageAt(game,{id:SURFACING.id,type:SURFACING.id,at:s.at,sea:waterAt(w,s),kind:'leviathan'});
+      s.note='The Leviathan comes up off the berth. It stays for '+inWords(holdOf(s))+' turns and cannot sink you.';
+    }
   } else if (id==='land') {
     const place=shipHere(w,s);
     relocate(game,place.id);
@@ -587,6 +606,7 @@ export function fleetApply(game,a) {
     delete s.signals;
     delete s.isles;
     delete s.deeds;
+    delete s.surfaced;
     s.hull=maxHull(s);
     s.note='Tide '+(s.season+1)+'. The fleet returns to a stronger sea.';
   } else if (id.startsWith('passage.')) {

@@ -2,6 +2,8 @@ import { clamp, step } from '../sea-duel/courses.js';
 
 const LEG=1.15, LINGER=.58, FLIGHT=.41, SALVO=.45;
 const CROSSING=1.45;
+// The Leviathan goes under once its last blow has landed.
+const DIVE=1.2;
 const pause=e=>e.cmd?.board?CROSSING+.33:e.shot?LINGER:0;
 const ease=f=>{const t=clamp(f,0,1);return t*t*(3-2*t);};
 
@@ -21,7 +23,7 @@ export function sequence(p) {
     return time;
   });
   const salvo=at+.13,strike=salvo+SALVO,breach=strike+.52;
-  const duration=p.breach?breach+1.25:strike+1.15;
+  const duration=(p.breach?breach+1.25:strike+1.15)+(p.next?.outcome==='dived'?DIVE:0);
   return {bells,salvo,strike,breach,duration};
 }
 
@@ -52,9 +54,10 @@ export function frameAt(p,seq,elapsed) {
   const exchange={...p,end:offset?step(p.end,p.end.h,offset):p.end,shot:volley?.shot??{arc:{label:''}},
     order:{weapon:board?'board':volley?(volley.cmd.station==='bow'?'iron':'guns'):'brace'},dealt:volley?.dealt||0};
   const sink=volley?.sunk?ease(impact/1.32):0;
-  const founder=p.next.hp===0?ease((p.hurt+p.toll+p.drag>=p.state.hp+p.heal?strike:breach)/1.04):0;
+  const founder=p.next.hp===0?ease((p.hurt+p.toll+p.drag+p.thorns>=p.state.hp+p.heal?strike:breach)/1.04):0;
   const age=index===-1?-1:elapsed-seq.bells[index];
-  const beat={t:clamp(t/4,0,1),index,age,elapsed,shot,impact,salvo,strike,breach,sink,founder,
+  const beat={t:clamp(t/4,0,1),index,age,elapsed,shot,impact,salvo,strike,breach,founder,
+    sink:p.next?.outcome==='dived'?ease((elapsed-seq.duration+DIVE+.5)/(DIVE+.4)):sink,
     crossing:board?clamp(shot/CROSSING,0,1):null,
     done:elapsed>=seq.duration,landed,struck:strike>=0,breached};
   return {beat,exchange,volley};

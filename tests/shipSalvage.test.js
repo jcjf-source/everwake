@@ -67,6 +67,12 @@ test('both discovery orders and swearing an oath recover the grapnel, even with 
   for(const steps of [['site.0','mark.moss-3'],['mark.moss-3','site.0'],['mark.moss-3','swear']]) {
     let g=make();
     const item=LOST_GEAR[0];
+    // (An oath waits until a captain has a dock.)
+    if(steps.includes('swear')) {
+      g.ship.taken.push('moss');
+      g.ship.visits.push('moss');
+      g.ship.sites.push('moss.0','moss.1','moss.2','moss.3');
+    }
     for(const [i,id] of steps.entries()) {
       const s=g.ship;
       if(id.startsWith('mark.')) {
@@ -159,15 +165,17 @@ test('raft scales count both layers of protection and the fuse silences an actua
 test('the boiler rewards the first post-shot repair only, the splice spends a mark and the drum needs a counter',()=>{
   const repairs=['guns','pump','mend'];
   const vent=forecast('vent',repairs,{sea:3});
-  assert.equal(vent.events.at(-1).bonus,10);
+  assert.equal(vent.events.at(-1).bonus,10+4); // Pump out adds 4 of its own.
+  assert.equal(forecast(null,repairs,{sea:3}).events.at(-1).bonus,4);
   assert.equal(vent.next.wake,forecast(null,repairs,{sea:3}).next.wake-12);
   const splice=forecast('splice',['guns'],{mark:'hooked',faults:['helm','bow']});
   assert.deepEqual(splice.next.faults,['bow']);
   assert.equal(splice.heal,4);
-  for(const primed of [true,false]) {
-    const drum=forecast('dirge',['guns','left','iron'],{primed});
-    assert.equal(drum.interrupted,true);
-    assert.deepEqual(drum.next.carry,{bonus:8,assist:1});
-    assert.equal(plot(drum.state,initial(),drum.rig).next.carry,undefined);
-  }
+  const drum=forecast('dirge',['guns','left','iron'],{primed:true});
+  assert.equal(drum.interrupted,true);
+  assert.deepEqual(drum.next.carry,{bonus:8,assist:1});
+  assert.equal(plot(drum.state,initial(),drum.rig).next.carry,undefined);
+  // The same hits during the warning stop nothing, so the drum stays quiet.
+  const {next}=plot({...drum.state,primed:false},drum.order,drum.rig);
+  assert.ok(next.primed && !next.carry);
 });

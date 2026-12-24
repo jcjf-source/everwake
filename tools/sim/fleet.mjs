@@ -236,6 +236,8 @@ function battle() {
 }
 function sail(to) {
   if (s.shore) command('cast');
+  // The Leviathan comes up on one of these.
+  if (s.battle) battle();
   if (process.argv.includes('quiet') && !s.quiet) command('rig');
   for(let i=0;!hexEquals(s.at,to);i++) {
     if (i>60) throw Error('Cannot reach '+JSON.stringify(to));

@@ -73,6 +73,7 @@ function startAtShipyard() {
   return result.game;
 }
 
+// `all` shows everything from the start, with no first-time notes (the browser checks).
 // Old station scenarios keep their own entry for regression tests.
 const options = new URL(import.meta.url).searchParams;
 const orders = options.has('orders');
@@ -81,7 +82,7 @@ const orders = options.has('orders');
 const coastline = options.has('oldCoast') ? 2 : undefined;
 const start = orders && options.has('ships') ? startAtShipyard :
   orders && options.has('combat') ? startAtSaltSteps : startWithDeck;
-registerReach({ ...coast, createReachWorld: (seed, radius, terrain=coastline) => coast.createReachWorld(seed, radius, orders, terrain) }, start, async (...args) => {
+registerReach({ ...coast, createReachWorld: (seed, radius, terrain=coastline) => coast.createReachWorld(seed, radius, orders, terrain), showAll: options.has('all') }, start, async (...args) => {
   const { openVoyage } = await import('../src/ui/voyage.js');
   openVoyage(...args);
 }, shore, options.has('keep') ? playtestStorage : null);

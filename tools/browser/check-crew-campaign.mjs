@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { startSession, VIEWPORTS } from './cdp.mjs';
 import { startReachPreview } from '../serve.mjs';
+import { answerLight } from './firstShip.mjs';
 import '../previewReach.js?orders';
 import { example } from '../../src/bells/example.js';
 import { plot } from '../../src/bells/battle.js';
@@ -20,7 +21,9 @@ const late=process.argv.includes('--late');
 const s=await startSession();
 const ships=process.argv.includes('--ships');
 const legacy=process.argv.includes('--legacy-tactics');
-const {server,url}=await startReachPreview({combat:legacy || process.argv.includes('--tactics'),ships});
+// The first voyage is played as a newcomer sees it: a short dock page, one lit order, notes and the coach.
+const newcomer=process.argv.includes('--first-voyage');
+const {server,url}=await startReachPreview({combat:legacy || process.argv.includes('--tactics'),ships,teach:newcomer});
 const {ev,send,frame}=s;
 const ship=()=>ev("JSON.parse(sessionStorage.getItem('everwake.save'))?.zones.drownedReach.ship");
 const wait=async (expr,ms=35000)=>assert.ok(await s.until(()=>ev(expr),ms),expr);
@@ -106,11 +109,14 @@ async function play() {
   const before=await ship();
   const {state,rig}=resume(before);
   const order=example(state,rig),p=plot(state,order,rig);
+  assert.ok(await ev(at('#game')+'.scrollWidth<='+at('#game')+'.clientWidth'),'The board fits its screen: '+before.hullId+' against '+before.battle.type);
   await arrange(p);
   assert.deepEqual((await ship()).battle,before.battle);
+  const next=(await ev(at('#enemyMove')+'.textContent')).match(/^Next (\d+) → (\w+)/);
   await tap('#commit');
   await ready('#game:not([data-phase=movie])');
   const after=await ship();
+  if(next && after.battle?.hp) assert.match(await ev(at('#enemyOrder')+'.textContent'),new RegExp('\\b'+next[1]+'\\b.*'+next[2]),'The attack the board promised is the one that came');
   assert.equal(after.battle?.hp,p.next.foe);
   assert.equal(after.hull,p.next.hp);
   assert.equal(after.wake,p.next.wake);
@@ -214,11 +220,12 @@ async function intercept() {
   await wait("!!document.querySelector('#voyage[open] [data-dest=gulls]')");
   await click('[data-dest=gulls]');
   await click('[data-sail]');
+  await answerLight(s);
   await ready('#loading[hidden]');
   const start=await ship();
   assert.equal(start.quarry,'gulls');
   assert.ok(start.miles>0);
-  assert.equal(await ev(at('#enemyMove')+'.textContent'),'Probe');
+  assert.match(await ev(at('#enemyMove')+'.textContent'),/^Next \d+ → \w+$/);
   assert.ok(await ev('!!'+at('[data-card=roundShot]')));
   assert.equal(await ev(at('#flat')+'.hidden'),!flat);
   await shot('intercept');
@@ -333,7 +340,9 @@ async function firstVoyage() {
   const start=await ship();
   assert.equal(start.miles,0);
   assert.ok(start.course);
-  await click('.hud-button--sail-hail');
+  // Sail itself stops for the first light.
+  assert.equal(await ev("!!document.querySelector('.hud-button--sail-hail')"),false);
+  await click('.hud-button--sail-route');
   await wait("!!document.querySelector('.hud-button--stop-sail')");
   await click('.hud-button--stop-sail');
   assert.deepEqual((await ship()).course,start.course);
@@ -662,10 +671,11 @@ async function tactics() {
   assert.equal(initial.battle.bells.tactics,3);
   const arrival=await read();
   assert.match(await label('#enemyOrder'),/Attack 12.*Helm/);
-  assert.match(await label('#windup'),/Chain volley.*Turn 2.*Stop with two hits/);
+  assert.match(await label('#windup'),/Chain volley.*Turn 2.*To stop it · two hits/);
   assert.match(await label('#board'),/Hit first/);
   assert.match(await label('#usage'),/Mist flask \+9 guard/);
-  assert.match(await label('#hint'),/Attacks always hit/);
+  // (The coach stays for whichever sea fight comes first.)
+  assert.match(await label('#hint'),/They attack for 12\. Tap Brace to block it/);
   assert.doesNotMatch(await ev(doc+'.body.innerText'),/off bearing|out of range|\d+ m\b|°|Tack left|Tack right|stripes/i);
   assert.ok(await ev(at('#trace')+'.getClientRects().length===0'));
   await shot('orders');
@@ -683,7 +693,8 @@ async function tactics() {
   await totals(6,12,0);
   await tap('[data-card=wick]');
   await ready('#mark:not([hidden])');
-  assert.match(await label('#windup'),/1 more hit/);
+  // Hits during the warning do not count toward the strike.
+  assert.match(await label('#windup'),/To stop it · two hits/);
   assert.match(await label('#board'),/Send crew/);
   await tap('#clear');
   await tap('[data-ship=left]');
@@ -694,7 +705,8 @@ async function tactics() {
   await totals(17,12,0);
   await tap('[data-ship=iron]');
   await totals(22,12,0);
-  assert.match(await label('#windup'),/broken/);
+  assert.match(await label('#windup'),/Chain volley.*Turn 2/);
+  assert.match(await label('#enemyMove'),/Next 18 → Guns/);
   assert.deepEqual((await ship()).battle,initial.battle);
   await shot('boosted');
   await tap('#commit');
@@ -702,7 +714,7 @@ async function tactics() {
   const clean=await ship();
   assert.equal(clean.battle.hp,48);
   assert.deepEqual(clean.battle.bells.turns[0].slots,['left','right','steelBolt','iron']);
-  assert.ok(!resume(clean).state.primed && !resume(clean).state.used.mist);
+  assert.ok(resume(clean).state.primed && !resume(clean).state.used.mist);
   assert.match(await label('#announce'),/Dealt 22 · Blocked 12 · Took 0/);
 
   // Leave the volley charged. One bow hit carries boarding into the
@@ -959,7 +971,7 @@ async function checkLate() {
   console.log('Withdrawal required confirmation, preserved the ship and delivered the rescue report.');
   await sample('guardian-1');
   assert.equal((await ship()).quarry,'guardian');
-  if(initial.battle.bells.tactics) assert.match(await ev(at('#enemyMove')+'.textContent'),/Sweep · Break at /);
+  if(initial.battle.bells.tactics) assert.match(await ev(at('#enemyMove')+'.textContent'),/Next \d+ → \w+ · Break at /);
   await shot('guardian-touch');
   await tap('#waterRule');
   await shot('guardian-guide');

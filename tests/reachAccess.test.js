@@ -113,6 +113,8 @@ test('the private server binds to loopback and only serves the game under its pe
   t.after(() => second.server.close());
   const combat = await startReachPreview({ combat: true });
   t.after(() => combat.server.close());
+  const taught = await startReachPreview({ teach: true });
+  t.after(() => taught.server.close());
   assert.equal(first.server.address().address, '127.0.0.1');
   const link = new URL(first.url);
   assert.notEqual(link.pathname, new URL(second.url).pathname);
@@ -120,8 +122,10 @@ test('the private server binds to loopback and only serves the game under its pe
   assert.equal(page.status, 200);
   assert.equal(page.headers.get('referrer-policy'), 'no-referrer');
   assert.equal(page.headers.get('x-frame-options'), 'DENY');
-  assert.match(await page.text(), /tools\/previewReach.js\?orders'/);
-  assert.match(await (await fetch(combat.url)).text(), /tools\/previewReach.js\?orders&combat'/);
+  // The checks see everything from the start. A person is taught, first-time notes and all.
+  assert.match(await page.text(), /import '.\/tools\/previewReach.js\?orders&all'; import\('.\/src\/main.js'\)/, 'the game starts once the Reach is registered');
+  assert.match(await (await fetch(taught.url)).text(), /tools\/previewReach.js\?orders'/);
+  assert.match(await (await fetch(combat.url)).text(), /tools\/previewReach.js\?orders&combat&all'/);
   assert.doesNotMatch(await (await fetch(second.url)).text(), /previewReach.js\?orders/);
   const crew = await fetch(new URL('tools/crew-orders.html', link));
   assert.equal(crew.status, 200);

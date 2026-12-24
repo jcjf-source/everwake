@@ -1,6 +1,7 @@
 /** A crossing seen from the ship, using real input on both rendering paths. */
 import assert from 'node:assert/strict';
 import { startReachPreview } from '../serve.mjs';
+import { takeShip } from './firstShip.mjs';
 import { startSession, VIEWPORTS } from './cdp.mjs';
 import { createCamera, initialZoom, centerOnHex, cameraToView } from '../../src/render/camera.js';
 import { hexToScreen } from '../../src/render/gridView.js';
@@ -49,8 +50,7 @@ const sailing="!!document.querySelector('#reach-passage[open][data-moving]')";
 const phone={...VIEWPORTS[2],w:320,h:640,dpr:1};
 async function boot(flat) {
   await s.send('Page.navigate',{url:url+(flat?'?view=flat':'')});
-  await wait("!!document.querySelector('.hud-button--cast') && "+idle);
-  await s.settleDialog('#start-dialog');
+  await takeShip(s,{touch:flat});
   await tap('.hud-button--cast',flat);
   await wait("!!document.querySelector('#app[data-at-sea]') && "+idle);
   await s.wait(560);

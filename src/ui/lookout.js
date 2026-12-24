@@ -5,6 +5,7 @@ import { STATIONS } from '../bells/cards.js';
 import { seaBrief } from './seaRules.js';
 import { SEAS } from '../data/archipelago.js';
 import { SEA_REPORTS } from '../data/seaReports.js';
+import { SURFACING } from '../systems/surfacing.js';
 import { LEGENDS, revealed } from '../data/legends.js';
 import { convoyFoe } from '../data/convoys.js';
 import { FOES, LANES, targetLanes } from '../systems/naval.js';
@@ -83,21 +84,19 @@ function bellsReport(s,a,arrival) {
   const due=w.first+1;
   const salvo=(round,primed)=>salvoAt({round,primed,wake,rival:r,firepower:r.power-Number(s.mate==='venn')});
   const attacks=Array.from({length:4},(_,i)=>salvo(i+1,i+1===due));
-  const ordinary=salvo(due,false);
   const breakAt=threshold({rival:r,foe:r.hp,maxFoe:r.hp});
   return `<h4>${r.attack} · First four turns if uninterrupted</h4>
     <div class="lookout-pattern">${attacks.map(({power,station,move},i)=>
       `<span${i+1===due?' class="charged"':''}><small>Turn ${i+1}</small>${STATIONS[station]}<b>${power}</b><small>${move.name}</small></span>`).join('')}</div>
     <p><b>${attacks[0].move.name}.</b> ${attacks[0].move.advice}</p>
     <p><b>${w.name} · Turn ${due}.</b> The highlighted strike includes ${w.extra} extra damage.
-      ${w.answer} in a single pass to interrupt.
-      Interrupt on turn ${w.first} and the ordinary attack on turn ${due} targets your ${STATIONS[ordinary.station].toLowerCase()} for ${ordinary.power}.
-      Interrupt on turn ${due} to stop all return fire that turn.
+      ${w.answer} on turn ${due} to stop all return fire that turn. Nothing stops it earlier, so keep a card for it.
       Each new warning comes three turns later.${r.kind==='leviathan'?' The way to interrupt changes each phase.':''}</p>
     <p>Match the incoming damage with guard to protect the targeted station. If it breaks, use Patch before asking the station to work.</p>
     ${shipTarget(r.kind)?'<p><b>Boardable.</b> Land a hit to send boarders this turn. Finish with a bow hit and you can also board next turn.</p>':''}
     ${breakAt?`<p>${r.stages} phases. At ${breakAt} hull the enemy breaks away. Both sides stop firing. Each new phase raises attack by 2 and changes the target order.</p>`:''}
-    ${r.armour?'<p>Armour absorbs up to '+r.armour+' on the first hit each turn. Boost a hit to pierce it, or lead with a light shot.</p>':''}
+    ${r.trait?'<p><b>'+r.trait.line+'.</b> '+r.trait.text+'</p>':''}
+    ${r.armour && !r.trait?.sealed?'<p>Armour absorbs up to '+r.armour+' on the first hit each turn. Boost a hit to pierce it, or lead with a light shot.</p>':''}
     ${r.echo?'<p>At 60 Wake and above add 4 to the attack. The figures above assume '+wake+' Wake.</p>':''}`;
 }
 
@@ -114,6 +113,7 @@ export function lookoutPage(s,book,yard,back,arrival) {
     <div class="foe-signals"><span><small>Health</small>${a.health}</span>
       <span><small>Armour</small>${a.armour}</span>${a.rival?'<span><small>Phases</small>'+a.rival.stages+'</span>':'<span><small>Weak point</small>'+FOES[m.kind].weak+'</span>'}</div>
     <p class="lookout-tip">${a.rival?a.rival.style:advice}${!a.rival && m.type==='boss' && m.sea===0?' Ride the breaker with an intact bow to avoid 4–6 drag.':''}</p>
+    ${m.type==='abyss' && s.surfaced==='scarred'?'<p class="lookout-tip"><b>Scarred.</b> Your crew took a plate off its flank when it surfaced. It has '+SURFACING.scar+'% less hull, counted above.</p>':''}
     ${seaBrief(a.rival?Math.min(5,m.sea):m.sea,arrival,s)}
     ${needs(s,a,yard)}
     ${a.rival?bellsReport(s,a,arrival):`<h4>${FOES[m.kind].attack} · ${a.power} per red lane on opening fire</h4>

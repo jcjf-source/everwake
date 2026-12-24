@@ -8,6 +8,7 @@ import { settleFleet } from '../systems/fleetSettle.js';
 import { landingRules } from '../data/company.js';
 import { HULLS } from '../data/hulls.js';
 export { originalHarbour } from './reach.js';
+export { settleOnLoad } from '../systems/homecoming.js';
 export const shipName = ship => HULLS[ship.hullId]?.name;
 
 // From the mast the lookout can pick out an island long before reaching

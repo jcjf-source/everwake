@@ -17,8 +17,8 @@ export const HULLS=[
     salvo:1, stormHand:true, perk:'Broadsides deal +1 per lane. Gain a fifth crew member in squalls.' },
   { name:'Iron Galleon', tier:3, role:'Bulwark', health:74, slots:6, hold:40, knots:10,
     guard:4, perk:'Start every round with 4 guard. The thickest hull in the fleet.' },
-  { name:'The Far Lantern', tier:3, role:'Privateer', health:55, slots:7, hold:48, knots:18,
-    crew:5, hush:10, perk:'Five crew. Powder makes 10 less Wake, down to 3 per shot.' },
+  { name:'The Far Lantern', tier:3, role:'Privateer', health:62, slots:7, hold:48, knots:18,
+    crew:5, hush:10, guard:2, perk:'Five crew and 2 guard each round. Powder makes 10 less Wake, down to 3 per shot.' },
   { name:'Ancient Ark', tier:3, role:'Command ship', health:65, slots:8, hold:42, knots:12,
     crew:5, turn:true, perk:'Five crew and a free turn each round. All eight slots open.' },
 ].map((h,id)=>({crew:4,...h,id,price:TIERS[h.tier-1].price}));

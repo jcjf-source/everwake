@@ -2,6 +2,7 @@ import { callSign, readiness } from '../systems/seaReadiness.js';
 import { HULLS, PARTS, SYSTEMS, upgradeCost, rankLimit, hullOf } from '../data/shipyard.js';
 import { LEGENDS } from '../data/legends.js';
 import { SEA_REPORTS } from '../data/seaReports.js';
+import { answerTo, STRIKES } from '../bells/tactics.js';
 import { STATION_NAMES, watchOf } from '../data/stations.js';
 
 const elements={
@@ -19,6 +20,7 @@ const cardHits={
   drag:['Deep water','#818eea','The deep takes more hull each turn after the twelfth. Look for a stronger shot or a second hit on the same turn.'],
   special:['Breach','#edbc60','Each breach at 100 Wake costs 9 hull. Try a quiet bow hit before firing powder.'],
   toll:elements.toll,
+  thorns:['Thorns','#a6d988','Each hit without a boost costs 3 hull against the Timber Queen. Play Rally or another boost before a weapon.'],
 };
 export function causeOf(log) {
   if(log.cause==='withdraw') return ['Broke contact','The crew rowed back empty. The ship and its fittings are safe.'];
@@ -29,7 +31,9 @@ export function causeOf(log) {
   const lost=hits.reduce((total,key)=>total+log.hits[key],0);
   const hit=k=>'<span style="--ink:'+labels[k][1]+'">'+labels[k][0]+' '+log.hits[k]+'</span>';
   const bar=k=>'<i style="flex:'+log.hits[k]+';background:'+labels[k][1]+'"></i>';
-  const tip=!log.bells && log.damage[2] && ['crest','drag'].includes(hits[0])?
+  // Name the strike that landed and the way to stop it.
+  const answer=hits[0]==='fire' && answerTo(log.strike);
+  const tip=answer?STRIKES[log.enemy.kind].name+' hit for '+log.hits.fire+'. '+answer+' on the turn it is due to stop it.':!log.bells && log.damage[2] && ['crest','drag'].includes(hits[0])?
     'Mend the broken bow before turning into white water. Only a sound bow can ride a breaker.':labels[hits[0]][2];
   return [lost+' damage against '+log.hull+' hull',tip,
     '<div class="loss-bar" aria-hidden="true">'+hits.map(bar).join('')+'</div><div class="loss-key">'+hits.map(hit).join('')+'</div>'];

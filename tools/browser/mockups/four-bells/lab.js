@@ -32,7 +32,7 @@ seedTiles(port?.tiles);
 if(port?.mode==='deck') openWorkshop(port,library);
 else if(port) {
   // Use the campaign's actual rig and skiff asset in the hosted view.
-  const {passageHull}=await import(new URL('../src/render/passageHull.js',document.baseURI));
+  const {passageHull}=await import('../../../../src/render/passageHull.js');
   duel(port,campaignScene(port.read(),passageHull));
 } else duel(null,sceneOptions);
 
@@ -323,7 +323,8 @@ function duel(port,scene) {
       const blocked=cardOrders?Math.min(result.blast,result.guard):0;
       toast('Dealt '+result.dealt+(blocked?' · Blocked '+blocked:'')+' · Took '+result.taken+(result.heal?' · Repaired '+result.heal:'')+
         (result.stopped?' · Enemy attack stopped':result.interrupted?' · Wind-up broken':'')+
-        (result.growth?' · Foe healed '+result.growth:'')+
+        (result.growth || result.regrown?' · Foe healed '+(result.growth+result.regrown):'')+
+        (result.thorns?' · Thorns −'+result.thorns:'')+
         (result.toll?' · Bell −'+result.toll:'')+
         (result.transition?' · Phase broken':'')+
         (result.drag?' · Deep −'+result.drag:'')+
@@ -513,6 +514,7 @@ function duel(port,scene) {
   get('loading').hidden=true;
   if(port) {
     port.ready();
+    campaign.greet(p);
     window.addEventListener('pagehide',()=>{
       cancelAnimationFrame(frame);
       canvas.removeEventListener('webglcontextlost',overhead);

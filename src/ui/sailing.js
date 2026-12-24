@@ -13,7 +13,7 @@ import { destination as convoyPort } from '../data/convoys.js';
 import { docksNeeded, flagship, inWords, regionOf, REGIONS } from '../data/archipelago.js';
 import { canDock, fleetOrders, markGain, markName, patrolSpoils, progressIn } from '../systems/fleet.js';
 import { charted, hails, signalStop } from '../systems/seaSignals.js';
-import { coastRoutes } from '../systems/firstChain.js';
+import { coastRoutes, firstVoyage, prizeHeld } from '../systems/firstChain.js';
 import { FOES, maxHull } from '../systems/naval.js';
 export { maxHull };
 import { seaPrize } from '../systems/seaPrizes.js';
@@ -238,6 +238,13 @@ export function bearing(game) {
   return goals.reduce((a,b)=>hexDistance(s.at,a)<=hexDistance(s.at,b)?a:b);
 }
 
+/** Is there anything left to go ashore for at this mooring? */
+function shipTasks({world:w,ship:s}) {
+  const id=mooredAt(w,s.at)?.id;
+  if(!id || !canDock(s,id)) return false;
+  return !cleared(s,id) || s.cargo>0 || s.hull<maxHull(s) || flagship(id) && regionOf(id)===s.chains;
+}
+
 export function status(game) {
   const {ship:s}=game;
   const {speed,flow}=sailingSpeed(s,game.world);
@@ -273,7 +280,7 @@ export function lookout(game,preview) {
 
 // Four orders fill two rows on a phone. The Waterline always has the last.
 const MOST=4;
-export function actions(game,preview,travelling) {
+export function actions(game,preview,travelling,suggest=true) {
   const {ship:s,world:w}=game;
   const list=[];
   const order=(id,text,where='',kind='helm',lead=false)=>({id,kind,text,where,...(lead?{lead}:{}),label:[text,where].filter(Boolean).join(' · ')});
@@ -303,6 +310,11 @@ export function actions(game,preview,travelling) {
     if(quiet) add('rig','Run quiet',quiet.text,'quiet');
     if(preview.foundered) kit();
   }
+  // With no course yet, the first button says where to go, or to land where
+  // there is still something to do.
+  const next=!preview && suggest && !shipTasks(game) && bearing(game);
+  const heading=next && !same(next,s.at);
+  if(heading) add('bearing','Plot course',nameAt(w,s,next)+' · ~'+hexDistance(s.at,next)+' nm','plot',true);
   // With a course laid, the berth she is lying in is old news, unless
   // the island still has work to do.
   const berth=w.islands.find(p=>same(p.landing.water,s.at));
@@ -314,13 +326,14 @@ export function actions(game,preview,travelling) {
   for (const o of nearby.slice(0,2)) {
     const called=!!here && o.id==='mark.'+here.id;
     const label=o.id==='defend'?'Tender':called || ['land','recover'].includes(o.id) || o.label==='Hunt'?o.hint:'';
-    add(o.id,o.label,label,o.id==='land'?'land':'contact',called);
+    add(o.id,o.label,label,o.id==='land'?'land':'contact',called || o.id==='land' && !preview && !heading);
   }
   hail(!!here && here.id===signal?.id);
-  if (preview?.signal && !signal && !stopped)
-    add('sail-hail','Sail & hail',preview.signal.miles+' nm','sail-hail');
+  // (On the first voyage Sail itself stops there: helm.js.)
+  if (preview?.signal && !signal && !firstVoyage(s) && !stopped)
+    add('sail-hail','Sail & hail','A light · '+preview.signal.miles+' nm','sail-hail');
   // The fight's own report sends the captain here for a fitting.
-  if (seaPrize(s)) add('prizes','Prizes','','prizes');
+  if (!prizeHeld(s) && seaPrize(s)) add('prizes','Prizes','','prizes');
   const call=!stopped && list.length<MOST-1 && callBy(game,preview);
   if (call) add('call',call.label,call.cost+' · '+call.hint,'call');
   const {chase}=seaWatch(w,s);
@@ -328,7 +341,7 @@ export function actions(game,preview,travelling) {
   if (hunt) add('intercept',hunt.text,hunt.where,'intercept');
   if (preview?.lookout) {
     const foe=preview.lookout;
-    add('lookout','Scout',foe.over?'Outmatched':foe.health+' HP','contact');
+    add('lookout','Scout',foe.over?'Outmatched':foe.health+' hull','contact');
   }
   if (!preview?.foundered) kit();
   const view=lookout(game,preview);

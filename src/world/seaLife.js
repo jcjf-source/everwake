@@ -5,7 +5,8 @@ import { hunterRange, sheltered } from './seaWeather.js';
 // The charts drawn before each track carried its own.
 const hunters=['reef','kraken','siren','eel','hydra','siren'];
 const cutters=['Little Tern','Kiln Finch','Snow Petrel','Cinder Kite','Reed Warbler','Night Heron'];
-export const WASH=3;
+// Its wake spreads as the chains that held it part.
+export const washOf=s=>s.chains>=5?5:s.chains>=3?4:3;
 
 // Position belongs to sailed distance. Looking through the glass, thinking
 // through a hand, closing the tab and restoring a contact all hold the watch.
@@ -78,5 +79,5 @@ export function leviathan(w,s,mile=s.miles) {
 
 export function inWash(w,s,h,mile) {
   const shadow=leviathan(w,s,mile);
-  return !!shadow && hexDistance(h,shadow.at)<=WASH;
+  return !!shadow && hexDistance(h,shadow.at)<=washOf(s);
 }

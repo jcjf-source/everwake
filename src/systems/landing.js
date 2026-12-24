@@ -5,6 +5,7 @@ import { landingRank, renown } from '../data/company.js';
 import { partyOf } from '../data/launch.js';
 import { enemyAttackOf, enemyMaxHealth } from './bands.js';
 import { shoreLineup } from '../world/seaChart.js';
+import { nextGuard, onCoast } from './firstChain.js';
 
 export function islandGuard(game,sites,chosen) {
   const s=game.ship, sea=regionOf(s.shore);
@@ -13,6 +14,7 @@ export function islandGuard(game,sites,chosen) {
   if (!targets.length) return null;
   const target=targets.find(t=>t.key===chosen) ??
     targets.find(t=>t.site.nearby && !t.site.needs) ??
+    (onCoast(s)?targets.find(t=>t.site.index===nextGuard(s)):null) ??
     targets.find(t=>ENEMY_TYPES[t.unit.type].shore && !t.site.needs) ?? targets[0];
   const {unit,site,key}=target;
   const index=targets.indexOf(target);

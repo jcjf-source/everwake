@@ -29,6 +29,7 @@ import { convoyFits } from './convoys.js';
 import { playtimeFits } from './voyageTime.js';
 import { stationsFit } from './stations.js';
 import { lastWatchFits } from './lastWatch.js';
+import { SURFACING, holdOf, surfacedFits } from './surfacing.js';
 import { PARTIES, launchLimit } from '../data/launch.js';
 
 const list = (a,ok,max=1000) => Array.isArray(a) && a.length<=max && a.every(ok) && new Set(a).size===a.length;
@@ -37,13 +38,14 @@ const lane = n => isInt(n,0,6);
 
 function battleOK(b,s,w) {
   if (!b) return b===null && s.quarry===null;
+  const shadow=s.quarry===SURFACING.id;
   if (!isPlain(b) || !text(b.kind) || !Object.hasOwn(FOES,b.kind) || !text(s.quarry) || (!b.bells && !intentOK(b))) return false;
   if (b.rank!==undefined && (!isInt(b.rank,0,7+2*s.season) || !isInt(b.phase,0,3))) return false;
   if (b.sea!==undefined) {
     const convoy=s.quarry==='convoy';
     const sea=convoy?s.convoy?.sea:s.quarry==='guardian'?s.chains:
-      s.quarry==='pursuit'?waterAt(w,s):seaMark(w,s,s.quarry)?.sea;
-    if (!isInt(b.sea,0,6) || sea!==b.sea || b.rank!==sea+2*s.season+(convoy?s.convoy.rank:0)) return false;
+      s.quarry==='pursuit' || shadow?waterAt(w,s):seaMark(w,s,s.quarry)?.sea;
+    if (!isInt(b.sea,0,6) || sea!==b.sea || b.rank!==(shadow?SURFACING.rank:sea)+2*s.season+(convoy?s.convoy.rank:0)) return false;
   }
   if (b.echoStilled!==undefined && (b.sea!==GLASS || typeof b.echoStilled!=='boolean')) return false;
   if (b.raftBroken!==undefined && (b.sea!==DRIFTWOOD || typeof b.raftBroken!=='boolean')) return false;
@@ -53,7 +55,9 @@ function battleOK(b,s,w) {
   if (b.breaker!=null && (b.rank==null || !isPlain(b.breaker) || !lane(b.breaker.lane)
     || !isInt(b.breaker.drag??0,0,b.boss?Math.max(20,b.rank+2)+Math.max(0,b.round-10):0)
     || !isInt(b.breaker.height,5+2*b.rank,14+2*b.rank+b.phase))) return false;
-  if (!['guardian','pursuit','convoy'].includes(s.quarry)) {
+  if (shadow && (!isPlain(b) || b.kind!=='leviathan' || !b.boss || b.sea===undefined || s.finished || s.surfaced || s.convoy
+    || s.chains<SURFACING.chains || !isInt(b.round,1,holdOf(s)))) return false;
+  if (!shadow && !['guardian','pursuit','convoy'].includes(s.quarry)) {
     const m=seaMark(w,s,s.quarry);
     if (!m || s.taken.includes(m.id) || m.kind!==b.kind || m.sea>s.chains || ['spring','wreck'].includes(m.type)) return false;
     if (m.roaming && (hexDistance(s.at,m.at)>2 || b.sea!==m.sea || b.boss)) return false;
@@ -135,6 +139,7 @@ export function fleetFits(s,w,pos) {
   if (!s.season && (s.fleet.some(i=>s.chains<chainsForHull(i) && !early(i))
       || s.parts.some(id=>PARTS[id].sea>s.chains)
       || Object.keys(SYSTEMS).some(k=>s.ranks[k]>s.chains+2))) return false;
+  if (!surfacedFits(s)) return false;
   const officer=id=>text(id) && Object.hasOwn(OFFICERS,id);
   if (s.launch!==undefined && !isInt(s.launch,0,launchLimit(s))) return false;
   if (s.party!==undefined && (!s.launch || !text(s.party) || !Object.hasOwn(PARTIES,s.party))) return false;

@@ -60,7 +60,8 @@ import { hexDistance } from '../world/hex.js';
 import { effectsOf } from '../data/upgrades.js';
 import { PROJECTS } from '../data/research.js';
 import { researchEffect } from './tools.js';
-import { enterCountry, trophiesOf } from './lords.js';
+import { enterCountry } from './lords.js';
+import { heldTrophies } from '../data/trophies.js';
 import { SLOTS } from '../data/items.js';
 import { createInventory, addItem, countOf, equip, equippedIn, roomFor, takeItems } from './inventory.js';
 import { inSanctuaryWard } from './enemies.js';
@@ -499,7 +500,7 @@ export function beginExpedition(game, { from = null, carry = [] } = {}) {
   deck.techniques.push(...carry);
   // The background chosen at the sanctuary (systems/wanderer.js) is taken on now, for the whole expedition.
   game.player = createPlayer(from ?? game.world.sanctuary, {
-    maxHealth: maxHealthOf(game) + relicHealth, inventory, pouch, relics, deck, background: wandererOf(game).background, trophies: trophiesOf(game),
+    maxHealth: maxHealthOf(game) + relicHealth, inventory, pouch, relics, deck, background: wandererOf(game).background, trophies: heldTrophies(game.progress),
   });
   game.enemies.reset();
   game.battle = null;

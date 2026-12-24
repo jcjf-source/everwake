@@ -6,6 +6,8 @@ import { ANCHOR_NAMES } from '../data/anchors.js';
 import { TIERS } from '../data/hulls.js';
 import { SEAS } from '../data/archipelago.js';
 import { atYard } from '../systems/fleet.js';
+import { ALL_CHAINS, HOME, SCALE } from '../data/blackScale.js';
+import { washOf } from '../world/seaLife.js';
 
 const echoes=[
   'The harbour bell rings once. It has been lying on the seabed for a hundred years.',
@@ -19,6 +21,19 @@ export function severed(n) {
   const i=Math.floor((n-1)/2);
   return {pillar:i+1,title:'Pillar of '+ANCHOR_NAMES[i],heading:'Chain '+n+' / 6',
     name:SEAS[n-1].boss+' fell',story:echoes[n-1],next:n<6?SEAS[n].name+' opens':'Hunt the Leviathan at the red eye'};
+}
+
+/** What the character keeps, in words that stay true on a replay and on a later tide. */
+function kept(s,chain) {
+  const before=s.season>0?', paid on your first tide':'';
+  if(chain) {
+    const wash=washOf({chains:chain}),wider=wash>washOf({chains:chain-1});
+    return `<div class="dawn-kept"><b>${HOME.chain} insight banked${before}</b>${wider?`<span>The Leviathan’s wake now reaches ${wash} nm</span>`:''}</div>`;
+  }
+  const chains=ALL_CHAINS*HOME.chain;
+  return `<div class="dawn-kept dawn-scale"><svg viewBox="0 0 100 100" aria-hidden="true">${SCALE.picture()}</svg>
+    <span><b>${SCALE.name}</b>${SCALE.about} Kept for good, on land too.</span>
+    <span><b>${chains+HOME.leviathan} insight banked${before}</b>${chains} for the chains, ${HOME.leviathan} for the Leviathan.</span></div>`;
 }
 
 /** A replayable view only. No orders, timeouts, rewards or save writes. */
@@ -38,6 +53,7 @@ export function daybreak(dialog,{game,quality,motion,exportSave,sfx,score},chain
       <div class="dawn-story">
         <p>${cut?cut.story:'Three knocks sound beneath the keel.<br>On the drowned stair, a lantern starts to climb.'}</p>
         <div>${cut?cut.next+(tier?' · '+tier.label+' hulls unlocked':''):hullOf(s).name+' · <span class="dawn-route">'+s.miles.toLocaleString('en-GB')+' nm · '+s.kills+' naval victories · </span>250 silver earned'}</div>
+        ${kept(s,chain)}
       </div>
       <div class="dawn-actions">
         <span aria-live="polite"></span>

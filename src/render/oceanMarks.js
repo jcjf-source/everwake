@@ -2,7 +2,7 @@
  * the same streams, teeth and incoming fronts at different scales. */
 import { hexDistance } from '../world/hex.js';
 import { offsetAt, heading } from './oceanWeather.js';
-import { WASH } from '../world/seaLife.js';
+import { washOf } from '../world/seaLife.js';
 
 const tau=2*Math.PI;
 const {sin,cos}=Math;
@@ -84,11 +84,11 @@ function stream(c,xy,{at,u,v},time,atlas) {
   c.restore();
 }
 
-function darkBack(c,xy,shadow,t,quiet) {
+function darkBack(c,xy,shadow,t,quiet,wash) {
   const size=bed(c,xy,shadow.at);
   c.rotate(heading(shadow));
   // Swell radiates from the head. The longer shape behind it is submerged.
-  stain(c,3.8,[[0,'#02051695'],[.54,'#06091981'],[.83,'#6fffea33'],[1,'#235d6200']]);
+  stain(c,wash+.8,[[0,'#02051695'],[.54,'#06091981'],[.83,'#6fffea33'],[1,'#235d6200']]);
   for(let side=0;side<2;side++) {
     c.save();c.scale(1,side?-1:1);
     c.beginPath();c.moveTo(1.72,0);
@@ -111,7 +111,7 @@ function darkBack(c,xy,shadow,t,quiet) {
     c.restore();
   }
   c.setLineDash([.2,.16]);
-  arc(c,WASH,0,tau,quiet?mint:hot,Math.max(.028,1.2/size));
+  arc(c,wash,0,tau,quiet?mint:hot,Math.max(.028,1.2/size));
   c.restore();
 }
 
@@ -171,7 +171,7 @@ export function drawWater(c,xy,field,s,size,time,visible,atlas=false) {
     if(visible(xy(a.at),size) && hexDistance(a.at,s.at)>0) stream(c,xy,a,time,atlas);
   }
   if(field.shadow && (atlas || hexDistance(field.shadow.at,s.at)<=36) && visible(xy(field.shadow.at),size*10))
-    darkBack(c,xy,field.shadow,time,s.quiet);
+    darkBack(c,xy,field.shadow,time,s.quiet,washOf(s));
   c.restore();
 }
 

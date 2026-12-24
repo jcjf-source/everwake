@@ -15,6 +15,7 @@ import { deedTask } from '../src/systems/deeds.js';
 import { sentriesToGo } from '../src/systems/firstChain.js';
 import { chartWorld, mooring } from '../src/world/seaChart.js';
 import { islandPage } from '../src/ui/island.js';
+import { reachStep } from '../src/ui/reachTask.js';
 import { launchFixture, issueOrder } from '../tools/sim/shoreFixtures.mjs';
 
 const {shipyard,resume,world}=launchFixture();
@@ -49,6 +50,14 @@ test('the nineteen islands with nothing else on them have a deed, and nobody els
       assert.notEqual(text,CLOSINGS[id]);
     }
   }
+});
+
+test('the task card names the deed while it can be done, and the last guard after it',()=>{
+  const g=land('slag');
+  g.ship.sites.push('slag.0');
+  assert.deepEqual([reachStep(g).label,reachStep(g).note],['Beat sentry 1','Or do the deed there']);
+  issueOrder(g,'deed');
+  assert.equal(reachStep(g).label,'Beat the last guard');
 });
 
 test('each deed says its cost and its gain first, then does exactly that and opens the way to the last guard',()=>{

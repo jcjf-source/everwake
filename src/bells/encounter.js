@@ -16,6 +16,7 @@ import { shipFit } from './shipFit.js';
 import { collectVictory, victory } from './rewards.js';
 import { phaseOf, rivalFor } from './rivals.js';
 import { TACTICS } from './tactics.js';
+import { holdOf, scarred } from '../systems/surfacing.js';
 import { PARTY_IDS } from './boarding.js';
 
 const stations=['helm','guns','bow'];
@@ -38,9 +39,11 @@ export function sealOf(s) {
 // current projected totals are saved. Rebuild every card, arc and effect
 // on restore. There is no client-supplied damage or victory action.
 export function makeContact(s,mark,seed) {
-  const {rank,boss}=engagement(s,mark);
+  const {rank,boss,ease}=engagement(s,mark);
+  mark={...mark,ease};
   const {sea,kind,type}=mark;
   const rival=rivalFor(mark,rank,boss,callSign(mark),FOES[kind].hp);
+  rival.hp=scarred(s,type,rival.hp);
   const battle={kind,sea,rank,boss,seed,round:1,phase:0,hp:rival.hp,maxHp:rival.hp,
     bells:{type,tactics:TACTICS,hull:s.hull,wake:s.wake,damage:s.damage.slice(),
       tender:type==='convoy'?s.convoy.hp:null,turns:[],trade:null}};
@@ -51,11 +54,13 @@ export function makeContact(s,mark,seed) {
 export function opening(s) {
   const b=s.battle,log=b.bells;
   const mark={type:log.type,kind:b.kind,sea:b.sea};
-  const rival=rivalFor(mark,b.rank,b.boss,callSign(mark),FOES[b.kind].hp,log.tactics??0);
+  const {ease}=engagement(s,mark);
+  const rival=rivalFor({...mark,ease},b.rank,b.boss,callSign(mark),FOES[b.kind].hp,log.tactics??0);
   const sea=Math.min(b.sea,SEAS.length-1);
   const build=fittedDeck(s),fit=shipFit(s,build);
   const setup=setupFor(s,sea,b.seed,build);
   setup.cardOrders=!!rival.cardOrders;
+  rival.hp=scarred(s,log.type,rival.hp);
   const poses={player:brig(),enemy:corsair()};
   // Vary the opening view with the contact seed. On legacy saves the
   // exact starting angle is also required to reproduce an earlier shot.
@@ -72,6 +77,7 @@ export function opening(s) {
   const state={...start(setup,poses),campaign:true,fit,rival,hp:log.hull,maxHull:maxHull(s),wake:log.wake,
     faults:faults(log.damage),maxFoe:rival.hp,foe:rival.hp,firepower:rival.power-Number(s.mate==='venn'),
     ...(!setup.cardOrders?{bow:rival.bow,reach:rival.reach}:{}),...(fit.mods.eye?{carry:{assist:1}}:{})};
+  if(holdOf(s)) state.hold=holdOf(s);
   if(log.tender!==null) state.tender={hp:log.tender,harm:convoyDamage(s.convoy)};
   return {state,rig:rigOf(build),history:[]};
 }
@@ -98,7 +104,7 @@ export function resume(s) {
   for(const turn of log.turns) {
     if(!isPlain(turn) || !exchange(ctx,turn.trade)) return null;
     const pass=resolveTurn(ctx,turn);
-    if(!pass || pass.next.outcome==='lost') return null;
+    if(!pass || ['lost','dived'].includes(pass.next.outcome)) return null;
     ctx.history.push(pass);
     ctx.state=pass.next;
   }
@@ -112,8 +118,8 @@ export function contactFits(s,w) {
     !Array.isArray(log.damage) || log.damage.length!==3 || !log.damage.every(d=>typeof d==='boolean') ||
     !Array.isArray(log.turns) || log.turns.length>256 || b.round!==log.turns.length+1) return false;
   const mark=seaMark(w,s,s.quarry);
-  const type=mark?.type==='signal'?'guard':mark?.type??({guardian:'boss',pursuit:'hunt',convoy:'convoy'})[s.quarry];
-  if(!['guard','hunt','boss','legend','convoy','abyss'].includes(log.type) || type!==log.type || !isInt(b.sea,0,6) || !isInt(b.seed,0,0xffffffff)) return false;
+  const type=mark?.type==='signal'?'guard':mark?.type??({guardian:'boss',pursuit:'hunt',convoy:'convoy',shadow:'shadow'})[s.quarry];
+  if(!['guard','hunt','boss','legend','convoy','abyss','shadow'].includes(log.type) || type!==log.type || !isInt(b.sea,0,6) || !isInt(b.seed,0,0xffffffff)) return false;
   if(type==='convoy'?!s.convoy || !isInt(log.tender,1,17):log.tender!==null) return false;
   const seedAt=mark?.at??s.at;
   if(b.seed!==hashInts(w.seedNumber,seedAt.q,seedAt.r,s.trip+s.kills)) return false;
@@ -188,6 +194,7 @@ export function sailBells(s,{id,detail}) {
     return {};
   }
   if(id==='bells.flee') {
+    if(log.type==='shadow') return {outcome:'left'};
     s.bells.bonus=null;
     return {outcome:'fled'};
   }
@@ -205,8 +212,11 @@ export function sailBells(s,{id,detail}) {
   s.damage=mask(next);
   if(next.tender) s.convoy.hp=next.tender.hp;
   s.note='Dealt '+pass.dealt+' · Took '+pass.taken+' · '+next.wake+' Wake.';
+  // (Nothing is spent on it: a bonus card is still there for the next fight.)
+  if(next.outcome==='dived') return {outcome:'dived'};
   if(next.outcome!=='lost') {log.seal=sealOf(s);return {};}
   s.bells.bonus=null;
   return {outcome:'sunk',hits:{fire:pass.hurt,crest:0,special:9*pass.breaches,
-    drag:pass.drag,flood:0,chain:0,toll:pass.toll},hull:pass.state.hp+pass.heal};
+    drag:pass.drag,flood:0,chain:0,toll:pass.toll,...(pass.thorns?{thorns:pass.thorns}:{})},hull:pass.state.hp+pass.heal,
+    ...(pass.windup?.ready && pass.hurt?{strike:pass.windup.counter}:{})};
 }
