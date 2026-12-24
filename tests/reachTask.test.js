@@ -185,6 +185,12 @@ test('the first island asks for no oath, shows the next sentry, and holds back t
   assert.ok(!fleetOrders(g).some(o=>o.id==='swear'));
   assert.doesNotMatch(page(),/shore-company|oath/i);
   assert.match(page(),/coast-course[^>]*>\s*<small>Search/);
+  // The next spot leads the list, whatever is done: at the foot of it a small phone hides it.
+  const first=()=>page().match(/<div class="fleet-grid">(<button.*?>)/s)[1];
+  assert.match(first(),/data-order="site\.0".*coast-course/);
+  s.sites.push('gulls.0','gulls.1','gulls.2');
+  assert.match(first(),/data-walk="3".*coast-course/);
+  s.sites.length=0;
   g.player.position={...port(g.world,'gulls').landing.land};
   const guard=islandGuard(g,siteOrders(g));
   assert.equal(guard.site.index,nextGuard(s));

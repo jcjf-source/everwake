@@ -85,7 +85,8 @@ export function islandPage(game,mission,foe,menu,buttons,open) {
   const focus=siteToTake(s);
   // The way on comes first, in sight. A job is on top only where it can be done.
   const atJob=!!islandTask(game)?.nearby;
-  const spots=mission.map(t=>{
+  // (The spot to take next leads: on a small phone the third row is below the fold.)
+  const spots=mission.filter(t=>t.index===focus).concat(mission.filter(t=>t.index!==focus)).map(t=>{
     if (t.index===0 && offered) return '';
     const steps=t.nearby || t.needs || t.done ? 0 : landPath(game,t.at)?.length-1;
     const label=t.done?'Secured':t.needs?'Locked':t.nearby?t.index?'Fight':'Search':'Walk · '+steps;
