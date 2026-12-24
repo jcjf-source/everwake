@@ -42,6 +42,18 @@ export function pointCamera(camera, { centre, zoom, yaw, pitch }, box) {
   camera.updateMatrixWorld();
 }
 
+/** What stands and what burns on the island now, for the model's `meshes` by name. */
+export function dress(meshes, visit) {
+  for (const [name, m] of meshes) {
+    m.visible = standing(name, visit);
+    const own = m.material.uniforms;
+    // Nothing burns in a ruin.
+    if (name.startsWith('ruin:')) own.lightUp.value = 0;
+    if (name === 'lanterns') own.lightUp.value = Number(visit.lanterns);
+    if (name === 'gear:armor') own.tint.value.set(...(visit.mail ? [.88, 1.01, 1.12] : [.82, .58, .39]));
+  }
+}
+
 /** One WebGL scene of Lantern Isle for as long as the page keeps its canvas. `parts` are the model's meshes (readCairn).
  * `wait`: see linkAhead.js. */
 export function createStage(canvas, context, parts, quality, wait = () => new Promise((r) => setTimeout(r, 12, true))) {
@@ -104,14 +116,7 @@ export function createStage(canvas, context, parts, quality, wait = () => new Pr
     u.cloak.value.set(...visit.cloak).multiplyScalar(1.39 / 255);
     u.lantern.value.set(...visit.lantern).multiplyScalar(1 / 255);
     fitOut(visit.hull);
-    for (const [name, m] of meshes) {
-      m.visible = standing(name, visit);
-      const own = m.material.uniforms;
-      // Nothing burns in a ruin.
-      if (name.startsWith('ruin:')) own.lightUp.value = 0;
-      if (name === 'lanterns') own.lightUp.value = Number(visit.lanterns);
-      if (name === 'gear:armor') own.tint.value.set(...(visit.mail ? [.88, 1.01, 1.12] : [.82, .58, .39]));
-    }
+    dress(meshes, visit);
     lights.show(visit);
     targets = [...meshes.values()].filter((m) => m.visible && destination(m.name, visit));
     targets.push(ship.object);

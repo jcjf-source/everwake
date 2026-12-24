@@ -124,3 +124,18 @@ test('a dock that closes before it drew makes no context to end', async () => {
   assert.equal(calls.length, 1);
   assert.equal(ends.length, 0, 'a lost context is not ended twice');
 });
+
+test('an island that cannot be had is reported, but not to a dock that has closed', async (t) => {
+  const { dock, calls } = await open(), warned = t.mock.method(console, 'warn', () => {});
+  const shut = dock();
+  shut.isle.show();
+  shut.isle.dispose();
+  calls[0].refuse();
+  await settled();
+  assert.deepEqual([warned.mock.callCount(), shut.lost.length], [0, 0]);
+  const waiting = dock();
+  waiting.isle.show();
+  calls[1].refuse();
+  await settled();
+  assert.deepEqual([warned.mock.callCount(), waiting.lost.length], [1, 1]);
+});
