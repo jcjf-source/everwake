@@ -96,7 +96,7 @@ export function leadsPage(game,kind,home,scout='') {
     const away=here?'On this island':!ready?'Walk to your ship first':verb+' · ~'+r.distance+' nm';
     // A dock's work has its own page only where there is a dock.
     const page=['bounties','escorts'].includes(r.page) && !home?null:r.page;
-    return `<div class="lead-row"><button data-lead="${r.id}" ${here || ready?'':'disabled'}><small>${KINDS[r.kind][1]}</small>
+    return `<div class="sea-lead"><button data-lead="${r.id}" ${here || ready?'':'disabled'}><small>${KINDS[r.kind][1]}</small>
       <strong>${r.name}</strong><span>${r.what}</span><small>${away}</small></button>
       ${page?`<button class="lead-more" data-tab="${page}" ${r.tale!=null?'data-tale="'+r.tale+'"':''} aria-label="More about ${r.name}">›</button>`:''}</div>`;
   };
@@ -104,7 +104,7 @@ export function leadsPage(game,kind,home,scout='') {
   const near=rows.filter(r=>r.sea===sea),rest=near.slice(NEAR);
   const fold=(title,list)=>list.length?`<details class="legend lead-fold"><summary>${title} · ${list.length}</summary>${list.map(row).join('')}</details>`:'';
   const next=goal(game);
-  const wreck=s.flotsam && ready?`<div class="lead-row"><button data-wreck><small>Yours</small><strong>Your wreck</strong>
+  const wreck=s.flotsam && ready?`<div class="sea-lead"><button data-wreck><small>Yours</small><strong>Your wreck</strong>
     <span>${s.flotsam.cargo} cargo still afloat</span><small>${verb} · ~${hexDistance(s.at,s.flotsam.at)} nm</small></button></div>`:'';
   const chip=(id,name)=>`<button data-kind="${id}" aria-pressed="${id===filter}">${name}</button>`;
   const book=(id,name)=>tabShown(s,id)?`<button data-tab="${id}">${name}</button>`:'';

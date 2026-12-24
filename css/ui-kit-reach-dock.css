@@ -66,18 +66,18 @@
 #voyage .lead-kinds button[aria-pressed="true"] { border-image: var(--kr-glass) / 6px round; background: var(--stone-bg-tideglass); box-shadow: inset 0 -3px 0 var(--reach-beacon-500); color: #fff8ea; }
 #voyage .lead-next { width: 100%; min-height: 52px; }
 .lead-next :is(strong, small) { display: block; }
-.lead-row { display: flex; gap: 4px; margin-bottom: 6px; }
-#voyage .lead-row > button { border: 6px solid transparent; border-image: var(--kr-stone) / 6px round; background: var(--stone-bg-seastone-deep); }
-#voyage .lead-row > button:first-child {
+.sea-lead { display: flex; gap: 4px; margin-bottom: 6px; }
+#voyage .sea-lead > button { border: 6px solid transparent; border-image: var(--kr-stone) / 6px round; background: var(--stone-bg-seastone-deep); }
+#voyage .sea-lead > button:first-child {
   flex: 1; min-width: 0; min-height: 52px; padding: 2px 6px; text-align: left;
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; align-items: baseline;
 }
-.lead-row strong { grid-area: 1 / 1; color: #f6ead2; }
-.lead-row small:first-child { grid-area: 1 / 2; color: var(--reach-tide-300); }
-.lead-row span { grid-area: 2 / 1; }
-.lead-row small:last-child { grid-area: 2 / 2; }
-#voyage .lead-row .lead-more { flex: none; width: 46px; padding: 0; font: 24px/1 var(--font-display); color: var(--reach-tide-100); }
-.lead-fold > .lead-row:first-of-type { margin-top: 6px; }
+.sea-lead strong { grid-area: 1 / 1; color: #f6ead2; }
+.sea-lead small:first-child { grid-area: 1 / 2; color: var(--reach-tide-300); }
+.sea-lead span { grid-area: 2 / 1; }
+.sea-lead small:last-child { grid-area: 2 / 2; }
+#voyage .sea-lead .lead-more { flex: none; width: 46px; padding: 0; font: 24px/1 var(--font-display); color: var(--reach-tide-100); }
+.lead-fold > .sea-lead:first-of-type { margin-top: 6px; }
 
 /* ================================================================ 5. Room on small screens */
 /* A row never ends with half of it empty. */
