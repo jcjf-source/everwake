@@ -67,7 +67,7 @@ export async function stage(out) {
     const asks = asked.bundle(page);
     // (Written from here: the name is made from the source map too, which would hold the way from `out` to the sources.)
     const { metafile, outputFiles } = await build({
-      ...BUNDLE, absWorkingDir: ROOT, outdir: ROOT, write: false, entryNames: `${name}-[hash]`, 
+      ...BUNDLE, absWorkingDir: ROOT, outdir: ROOT, write: false, entryNames: `${name}-[hash]`,
       plugins: [ownAddress(ROOT, dirname(name), { renamed, read: asks.read })],
       ...input,
     });
