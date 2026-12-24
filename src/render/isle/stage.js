@@ -31,7 +31,7 @@ export function createStage(canvas, context, parts, quality) {
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(29, 1, .2, 114);
   const { uniforms: u, material } = lighting();
-  const lights = makeLights(u), mooring = makeMooring(ties), sea = makeTide(u.time, quality);
+  const lights = makeLights(u), mooring = makeMooring(ties), sea = makeTide(u.time, quality, lights.specks);
   const ray = new THREE.Raycaster(), meshes = new Map(), rises = new Map();
   for (const { name, pos, index, pigment, bake } of parts) {
     if (name === 'look:nell') continue;
@@ -139,7 +139,7 @@ export function createStage(canvas, context, parts, quality) {
   }
   return {
     meshes, camera, renderer, view, draw, hit, update, highlight, berth, rise, sky: sea.sky,
-    setSize: (w, h, dpr = 1) => renderer.setDrawingBufferSize(w, h, dpr),
+    setSize(w, h, dpr = 1) { renderer.setDrawingBufferSize(w, h, dpr); lights.grain(dpr); },
     /** Draw once out of sight, everything lit, so no shader is left to build when the island is first seen. */
     warm() {
       renderer.setDrawingBufferSize(16, 12, 1);

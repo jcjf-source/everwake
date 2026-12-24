@@ -106,8 +106,8 @@ const fragment=`
     gl_FragColor=vec4(c,max(distanceFade*.974,shore)*extent);
   }`;
 
-/** The sea round the island, with its mirror. It fades into the painted sea behind the canvas. */
-export function makeTide(time, quality) {
+/** The sea round the island, with its mirror, which leaves out `unseen`. It fades into the painted sea behind the canvas. */
+export function makeTide(time, quality, unseen = null) {
   const fine = FINE[quality.tier] ?? FINE.high;
   const mirror = new THREE.WebGLRenderTarget(...fine.mirror), below = new THREE.PerspectiveCamera();
   const uniforms = {
@@ -154,10 +154,12 @@ export function makeTide(time, quality) {
       clip.multiplyScalar(2 / clip.dot(corner));
       p[2] = clip.x; p[6] = clip.y; p[10] = clip.z + 1; p[14] = clip.w;
       water.visible = false;
+      if (unseen) unseen.visible = false;
       renderer.setRenderTarget(mirror);
       renderer.render(scene, below);
       renderer.setRenderTarget(null);
       water.visible = true;
+      if (unseen) unseen.visible = true;
     },
     /** Let the mirror's memory go. The next look makes it again. */
     rest() { mirror.dispose(); last = -100; },

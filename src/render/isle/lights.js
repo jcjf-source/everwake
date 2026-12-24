@@ -154,11 +154,12 @@ function makeColours(time) {
 
 /** Everything on the island that burns, glows, smokes or flies. `u` are the Cairn shader's shared uniforms. */
 export function makeLights(u) {
-  const group = new THREE.Group(), map = feather();
-  const sprite = (color, add = true) => {
+  // (`specks`, the sparks of the hearth and the smoke, are too small for the water to show.)
+  const group = new THREE.Group(), specks = new THREE.Group(), map = feather();
+  const sprite = (color, add = true, home = group) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, color, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
     s.renderOrder = 5;
-    group.add(s);
+    home.add(s);
     return s;
   };
   const flames = FLAMES.map((flame, i) => {
@@ -184,10 +185,10 @@ export function makeLights(u) {
   const coals = vec(offset(hearth, 0, .195, 0));
   bowl(coals, .803);
   const stove = bowl(vec(at('forge', .405, .858, .233)), .37);
-  group.add(beam.group, second.group, colours, sparks.mesh);
-  const motes = Array.from({ length: 38 }, (_, i) => sprite(i % 3 ? 0xffae41 : 0xffda71));
+  group.add(beam.group, second.group, colours, sparks.mesh, specks);
+  const motes = Array.from({ length: 38 }, (_, i) => sprite(i % 3 ? 0xffae41 : 0xffda71, true, specks));
   const stacks = [vec(at('forge', .513, 2.965, -.316)), vec(at('refuge', .873, 2.49, -.397))];
-  const smoke = Array.from({ length: 22 }, () => sprite(0x8e8582, false));
+  const smoke = Array.from({ length: 22 }, () => sprite(0x8e8582, false, specks));
   // The keepers' lanterns up the great stair. Dark, their glass catches the beam as it goes by.
   const glints = racks.map((p) => {
     const s = sprite(0xf5dfb4);
@@ -203,7 +204,9 @@ export function makeLights(u) {
   const waking = (id) => fresh?.gain.kind === 'level' && fresh.gain.station === id ? Math.max(0, fresh.t * 1.6 - .6) : 1;
 
   return {
-    group,
+    group, specks,
+    /** Sparks are counted in the canvas's own pixels, `n` of them to a CSS pixel. */
+    grain(n) { sparks.uniforms.grain.value = 1.35 * n; },
     show(visit) { ({ levels, lamp, lanterns } = visit); },
     follow(next) { ship = next; },
     rise(gain, t) {
@@ -229,7 +232,7 @@ export function makeLights(u) {
         f.haze.scale.setScalar(f.size * (on < 1 ? .5 + .5 * on : 1));
         f.haze.material.opacity = f.glow * Math.sqrt(on) * flicker;
       });
-      stove.visible = levels.forge === 2;
+      stove.visible = levels.forge === 2 && waking('forge') > 0;
       const burning = levels.beacon === 2, wake = waking('beacon');
       const power = lamp ? fresh?.gain.kind === 'lamp' ? fresh.t : 1 : 0;
       beam.group.visible = core.visible = spill.visible = burning;
