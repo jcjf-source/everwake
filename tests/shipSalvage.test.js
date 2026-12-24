@@ -165,15 +165,17 @@ test('raft scales count both layers of protection and the fuse silences an actua
 test('the boiler rewards the first post-shot repair only, the splice spends a mark and the drum needs a counter',()=>{
   const repairs=['guns','pump','mend'];
   const vent=forecast('vent',repairs,{sea:3});
-  assert.equal(vent.events.at(-1).bonus,10);
+  assert.equal(vent.events.at(-1).bonus,10+4); // Pump out adds 4 of its own.
+  assert.equal(forecast(null,repairs,{sea:3}).events.at(-1).bonus,4);
   assert.equal(vent.next.wake,forecast(null,repairs,{sea:3}).next.wake-12);
   const splice=forecast('splice',['guns'],{mark:'hooked',faults:['helm','bow']});
   assert.deepEqual(splice.next.faults,['bow']);
   assert.equal(splice.heal,4);
-  for(const primed of [true,false]) {
-    const drum=forecast('dirge',['guns','left','iron'],{primed});
-    assert.equal(drum.interrupted,true);
-    assert.deepEqual(drum.next.carry,{bonus:8,assist:1});
-    assert.equal(plot(drum.state,initial(),drum.rig).next.carry,undefined);
-  }
+  const drum=forecast('dirge',['guns','left','iron'],{primed:true});
+  assert.equal(drum.interrupted,true);
+  assert.deepEqual(drum.next.carry,{bonus:8,assist:1});
+  assert.equal(plot(drum.state,initial(),drum.rig).next.carry,undefined);
+  // The same hits during the warning stop nothing, so the drum stays quiet.
+  const {next}=plot({...drum.state,primed:false},drum.order,drum.rig);
+  assert.ok(next.primed && !next.carry);
 });
