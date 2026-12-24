@@ -7,6 +7,7 @@ import { makeMooring } from './mooring.js';
 import { makePierShip, surface } from './ships.js';
 import { large } from './thin.js';
 import { linkAhead } from '../linkAhead.js';
+import { waveTile, foamTile } from '../seaDetail.js';
 import { makeTide } from './tide.js';
 
 const PEOPLE = ['wanderer', 'look:cloak', 'gear:armor', 'gear:charm'];
@@ -23,6 +24,9 @@ function plainer(geometry) {
 }
 /** The camera's distance for each metre it shows, and its nearest and farthest. */
 const REACH = 2, NEAREST = 14, FARTHEST = 38;
+
+/** What every sea of the dock's is drawn with: worked out once for the page, some 30 ms each on a quick computer. */
+export const AHEAD = [waveTile, foamTile];
 
 /** Stand `camera` so that `view` (visit.js `fit`) fills the free part of `box`. */
 export function pointCamera(camera, { centre, zoom, yaw, pitch }, box) {
