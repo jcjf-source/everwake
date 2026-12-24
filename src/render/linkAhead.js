@@ -27,7 +27,7 @@ export function linkAhead(gl, act, wait) {
   after(mine);
   return mine;
 }
-// A new context can't answer its first question until the card has built the shaders asked for before it, and the page
+// A new context can't answer its first question until the card is through with what it was asked before, and the page
 // would wait for that. So a stage made ahead waits its turn.
 let last = Promise.resolve();
 const after = (work) => { last = Promise.allSettled([last, work]); };
@@ -84,8 +84,16 @@ async function link(gl, act, wait) {
  */
 export function stageAhead(context, build, draw, wait) {
   const turn = last, mine = stage(turn, context, build, draw, wait);
-  after(mine);
+  after(mine.then(() => drawn(context)));
   return mine;
+}
+/** Until the card has done all it was asked to on this context, or two seconds. */
+async function drawn(gl) {
+  if (!gl.fenceSync || gl.isContextLost()) return;
+  const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  for (let i = 0; i < 100 && !gl.isContextLost() && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED; i++) await new Promise((r) => setTimeout(r, 20));
+  gl.deleteSync(mark);
 }
 async function stage(turn, context, build, draw, wait) {
   let made = null;
