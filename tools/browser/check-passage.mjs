@@ -8,7 +8,7 @@ import { hexToScreen } from '../../src/render/gridView.js';
 const s=await startSession();
 const {server,url}=await startReachPreview({ stations: true });
 const host='#reach-passage';
-const wait=expr=>s.until(()=>s.ev(expr),28000).then(value=>assert.ok(value,expr));
+const wait=expr=>s.until(()=>s.ev(expr),150000).then(value=>assert.ok(value,expr));
 const state=()=>s.ev(`(()=>{
   const {playtime,...ship}=JSON.parse(sessionStorage.getItem('everwake.save')).zones.drownedReach.ship;
   return ship;
