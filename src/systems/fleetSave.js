@@ -10,7 +10,7 @@ import { isHex, isInt, isPlain } from './saveValues.js';
 import { GLASS, DRIFTWOOD, ECHO } from '../data/seaRules.js';
 import { waterAt } from '../world/seaRegions.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
-import { port, mooring } from '../world/seaChart.js';
+import { port, mooring, routedFits } from '../world/seaChart.js';
 import { HULLS, PARTS, SYSTEMS, MAX_RANK, capacity, chargeLimit, hullOf, REFIT_WINS } from '../data/shipyard.js';
 import { chainsForHull } from '../data/hulls.js';
 import { diveFits } from './diving.js';
@@ -150,6 +150,6 @@ export function fleetFits(s,w,pos) {
     if (!hexEquals(s.at,pos)) return false;
   } else if (!port(w,s.shore) || !hexEquals(s.at,mooring(w,s.shore)) || w.islandAt(pos)?.id!==s.shore) return false;
   if (s.raid!==null && (s.battle || s.sites.includes(s.raid) || !w.chart.sites[s.shore]?.some(t=>t.id===s.raid && t.foes.length>0))) return false;
-  return harbourFits(s) && deedsFit(s,w) && journeysFit(s,w,pos) && stationsFit(s) && lastWatchFits(s) && diveFits(w,s) && convoyFits(s,w) &&
+  return harbourFits(s) && deedsFit(s,w) && routedFits(s,w) && journeysFit(s,w,pos) && stationsFit(s) && lastWatchFits(s) && diveFits(w,s) && convoyFits(s,w) &&
     playtimeFits(s) && bookFits(s) && signalsFit(s) && battleOK(s.battle,s,w);
 }

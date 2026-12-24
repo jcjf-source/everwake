@@ -46,7 +46,7 @@ import { HULL_CARDS } from '../../src/bells/equipment.js';
 import { ROLES } from '../../src/bells/roles.js';
 import { roleProgress } from '../../src/bells/progression.js';
 import { known } from '../../src/bells/rewards.js';
-import { createRng } from '../../src/core/rng.js';
+import { createRng, hashString } from '../../src/core/rng.js';
 import { battleChoice, sceneChoice } from './policy.mjs';
 
 const saveOf=g=>JSON.stringify(serializeGame(g,{savedAt:'fuzz'}));
@@ -65,7 +65,7 @@ function rebalance(rng) {
 /** One captain's random voyage. Throws with the trail on the first fault.
  * `roam` adds the wanderer's own actions and trips up the stair. */
 export function voyage(game,{steps=400,seed='sea',fork=3,roam=false,rules=false}={}) {
-  const rng=createRng(seed);
+  const rng=createRng(hashString(String(seed)));
   const some=list=>list[Math.floor(rng.next()*list.length)];
   const odds=p=>rng.next()<p;
   const turns=createTurnSystem({reactions:createCombatReactions()});
@@ -141,7 +141,7 @@ export function voyage(game,{steps=400,seed='sea',fork=3,roam=false,rules=false}
     if(!best) best=plot(state,{slots:[null,null,null,null],keep:null},rig);
     const {next}=best,hull=s.hull,foe=b.hp,kills=s.kills,losses=s.losses;
     if(hull+best.heal-best.taken!==next.hp && next.hp) fail('Take and repair do not add up');
-    if(foe-best.dealt+best.growth!==next.foe) fail('Deal does not add up');
+    if(foe-best.dealt+best.growth+best.regrown!==next.foe) fail('Deal does not add up');
     order('play',{slots:best.order.slots.map(c=>c?.ship??c?.card??null),keep:best.order.keep});
     if(next.outcome==='lost') {
       if(s.battle || s.losses!==losses+1 || s.shore!=='harbour') fail('Sank on the forecast, not at sea');
@@ -316,7 +316,7 @@ if(import.meta.url===pathToFileURL(process.argv[1]??'').href) {
     let game;
     if(file) {
       const raw=readFileSync(file),text=file.endsWith('.gz')?gunzipSync(raw).toString():raw.toString();
-      const r=parseSave(text,world.w && world.file===file?{makeWorld:(...a)=>world.w,inactiveZone:world.z}:undefined);
+      const r=parseSave(text,world.w && world.file===file?{makeWorld:(...a)=>world.w,inactiveZone:world.z}:{mend:true});
       if(!r.ok) throw Error(file+' '+r.error);
       game=r.game;
     } else {

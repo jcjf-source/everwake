@@ -87,6 +87,9 @@ export const TRAITS={
 // a sea. A captain learns the cards on the first ship they meet, so she
 // keeps the lightest numbers (ease 2). The rest of the first sea takes half
 // the hull and none of the attack (ease 1). Guardians have their own scale.
+// The fifth sea is met in a hunter's hull while its captain earns the 260
+// silver a flagship costs. Its attacks were a wall there: a Kraken took most
+// of a sound Storm Brig. On a first tide its patrols add 2, not 5.
 const share=[1,.5,0];
 
 export function rivalFor(m,rank,boss,name,base,tactics=TACTICS) {
@@ -109,12 +112,13 @@ export function rivalFor(m,rank,boss,name,base,tactics=TACTICS) {
     // gentler ones, and her thorns are paid for in hull and attack.
     const young=boss && kind==='queen' && rank<2;
     const trait=TRAITS[kind];
+    const press=m.sea===4 && rank===4?2:depth+1;
     // Plate that never opens counts on every hit, so a guardian wears less of it.
     const thin=2*Number(young)+2*Number(boss && !!trait?.sealed);
     return {name,kind,attack,style:tacticsByKind[kind],hp:Math.round(hp*(1+.3*weight))-36*Number(young),
       stages,armour:armour-thin,
       pattern:patterns[kind].map(m=>attacks.get(m)),strike:cardStrike(kind,ease>0),echo:['eel','siren'].includes(kind),
-      power:force+rank*2+4*Number(boss)-4*Number(young)+(weight===1?depth+1:0),
+      power:force+rank*2+4*Number(boss)-4*Number(young)+(weight===1?press:0),
       ...(trait?{trait}:{}),cardOrders:true};
   }
   const bow=5+Math.round(rank*1.6)+force+3*Number(boss);
