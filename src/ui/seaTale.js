@@ -19,9 +19,8 @@ function lead(game,id,line) {
     <strong>${portName(id)}</strong><span>${line}</span><small>${hint}</small></button>`;
 }
 
-const told=id=>{
-  return `<div class="coast-entry"><b>${portName(id)}</b><p>${STORIES[id].close}</p></div>`;
-};
+const told=id=>
+  `<div class="coast-entry"><b>${portName(id)}</b><p>${STORIES[id].close}</p></div>`;
 
 /** What the panel says now, from the docks held and never from a saved step. */
 export function taleLine(s,sea) {
