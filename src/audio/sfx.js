@@ -713,7 +713,7 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
       if (!isOn() || globalThis.document?.hidden || !Object.hasOwn(SOUNDS, name)) return false;
       if (!out && !build()) return false;
       // Offline checks schedule the sounds before startRendering() can run them.
-      if (ctx.state === 'suspended' && !ctx.startRendering) ctx.resume?.();
+      if (ctx.state !== 'running' && !ctx.startRendering) ctx.resume?.()?.catch?.(() => {}); // ('interrupted' too: a call, in Safari)
       out.gain.value = volume();
       const at = ctx.currentTime + Math.max(0, delayMs) / 1000 + 0.005;
       if (!playSample(name, at, variant)) SOUNDS[name](at, variant);

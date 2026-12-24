@@ -10,7 +10,7 @@ import { projects } from './projects.mjs';
 import { wanderer } from './keeper.mjs';
 import { bake, writeModel } from './bake.mjs';
 
-const target = new URL('../../assets/sanctuary/cairn.glb', import.meta.url);
+const target = new URL('../../assets/sanctuary/cairn.glb.gz', import.meta.url);
 landscape();
 halls();
 sanctuary();

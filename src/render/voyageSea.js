@@ -1,4 +1,5 @@
 /** A low camera on the water. Metres in the horizontal plane, +z towards us. */
+import { dropCanvas } from './freeCanvas.js';
 import * as T from '../vendor/three.module.min.js';
 import { waveTile, foamTile, seaWaves } from './seaDetail.js';
 import { eclipseSky, stormGrain } from './reachSky.js';
@@ -300,6 +301,7 @@ export function createSea(canvas) {
       foamLace.dispose();
       for (const obj of scene.children) { obj.geometry.dispose(); obj.material.dispose(); }
       renderer.dispose();
+      dropCanvas(canvas); // (each time the ship's screen opens it has a canvas of its own)
     },
   };
 }

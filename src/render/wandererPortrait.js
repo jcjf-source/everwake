@@ -15,6 +15,9 @@ import { wandererColours } from './wandererLook.js';
 
 let gl = null;          // { renderer, scene, camera, mesh, lamp } once made; false if WebGL failed
 const geometries = new Map();
+/** How long after the last portrait its picture is let go (ms): some 17 MB on a phone, out of sight. The next asks for its size again. */
+const REST_MS = 4000;
+let rest = null;
 
 function setUp() {
   if (gl !== null) return gl;
@@ -80,12 +83,21 @@ export function drawWandererPortrait(ctx, w, width, height, dpr = 1, angle = 0) 
   let geo = geometries.get(look.model);
   if (!geo) {
     geo = buildModel(look.model);
+    // The portrait only stands. The model's poses would be kept by the graphics card for every look tried on, some 6 MB
+    // each and never freed (freeCanvas.js emptyPoseBuffers).
+    geo.morphAttributes = {};
+    // (A few looks are kept, for going back and forth.)
+    if (geometries.size >= 4) {
+      const [oldest, was] = geometries.entries().next().value;
+      was.dispose();
+      geometries.delete(oldest);
+    }
     geometries.set(look.model, geo);
   }
   g.mesh.geometry = geo;
   // Start three-quarters towards the viewer. The lantern turns with the mesh.
   g.mesh.rotation.y = -1.1 + angle;
-  g.mesh.updateMorphTargets(); // (the model has poses, figureModels.js STANCES: the portrait takes none of them, and stands)
+  g.mesh.updateMorphTargets(); // (none: a mesh made before its geometry has to be told)
   g.lamp.color.setHex(look.light);
   if (g.renderer.getPixelRatio() !== dpr) g.renderer.setPixelRatio(dpr);
   const canvas = g.renderer.domElement;
@@ -96,5 +108,7 @@ export function drawWandererPortrait(ctx, w, width, height, dpr = 1, angle = 0) 
   g.camera.updateProjectionMatrix();
   g.renderer.render(g.scene, g.camera);
   ctx.drawImage(g.renderer.domElement, 0, 0, width, height);
+  clearTimeout(rest);
+  rest = setTimeout(() => g.renderer.setSize(1, 1, false), REST_MS);
   return true;
 }

@@ -63,6 +63,7 @@
   width: 100%;
   height: 100%;
   touch-action: none;
+  -webkit-user-select: none;
   user-select: none;
   cursor: grab;
   mask-image: linear-gradient(transparent, black 4%, black 93%, transparent), linear-gradient(90deg, transparent, black 4%, black 96%, transparent);
@@ -74,6 +75,7 @@
 #cairn-tip {
   position: absolute;
   pointer-events: none;
+  -webkit-user-select: none;
   user-select: none;
   padding: .35rem .65rem;
   color: var(--frost-100);
@@ -94,6 +96,7 @@
   text-shadow: 0 2px 6px #040911e0, 0 0 1.5rem #020916;
   font: 400 clamp(1.65rem, 3vw, 2.8rem)/1.14 var(--font-display);
   pointer-events: none;
+  -webkit-user-select: none;
   user-select: none;
 }
 .cairn-name svg { width: 1.25em; color: var(--frost-300); }

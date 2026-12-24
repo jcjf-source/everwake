@@ -276,6 +276,8 @@ export function sanctuarySceneMarkup({ band = 0, tools = [], buildings = [], idP
       + '<circle r="26" class="ss-heart-glow"/><path d="M0-15L9 0L0 15L-9 0Z" class="ss-heart-core"/></g>'
     : '';
   const tall = Math.max(0, Math.min(1, Number(fire) || 0));
+  // (Over the title's painting it lies under what moves: over it, it would be a layer the size of the scene, some 50 MB.)
+  const vignette = `<rect width="1600" height="1000" fill="url(#${id('vignette')})" class="ss-vignette"/>`;
   const embers = EMBERS.map(([x, y, r, delay, dur, dx]) =>
     `<circle cx="${x}" cy="${y}" r="${r}" class="ss-ember" style="--delay:${delay}s;--dur:${dur}s;--dx:${dx}px"/>`
   ).join('');
@@ -360,6 +362,7 @@ export function sanctuarySceneMarkup({ band = 0, tools = [], buildings = [], idP
     <image href="assets/sanctuary/sanctuary.webp" x="0" y="0" width="1600" height="1000" preserveAspectRatio="xMidYMid slice" class="ss-painting"/>
     <rect width="1600" height="640" fill="url(#${id('sky')})" class="ss-sky-wash"/>
     <ellipse cx="404" cy="95" rx="677" ry="204" transform="rotate(41 404 95)" fill="url(#${id('moonbeam')})" class="ss-moonbeam"/>
+    ${backdrop ? vignette : ''}
     <g class="ss-mist-layer" aria-hidden="true">
       <g clip-path="url(#${id('valley')})">
         <ellipse cx="507" cy="415" rx="304" ry="88" class="ss-mist ss-mist--b"/>
@@ -390,7 +393,7 @@ export function sanctuarySceneMarkup({ band = 0, tools = [], buildings = [], idP
     <g class="ss-motes" aria-hidden="true"></g>
     ${layers}
     ${backdrop ? BOUGHS : ''}
-    <rect width="1600" height="1000" fill="url(#${id('vignette')})" class="ss-vignette"/>
+    ${backdrop ? '' : vignette}
   </g>`;
 }
 

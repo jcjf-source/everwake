@@ -469,7 +469,7 @@ export function createBattlePanel(el, handlers, report) {
       } else if (arenaEl.style.transform) arenaEl.style.transform = '';
     }
     const hurt = motion ? fxExtra?.hurt ?? 0 : 0;
-    if (hurt !== hurtShown) { hurtShown = hurt; hurtEl.style.opacity = hurt.toFixed(3); }
+    if (hurt !== hurtShown) { hurtShown = hurt; hurtEl.style.opacity = hurt.toFixed(3); hurtEl.style.visibility = hurt > 0 ? 'visible' : ''; }
     const g = terrain3d();
     const cover = coverOf();
     const key = `${width}:${height}:${Math.round(cover)}`;

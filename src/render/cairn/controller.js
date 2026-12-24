@@ -1,5 +1,6 @@
 import { destination, framing, horizonTransform, celebration } from './visit.js';
 import { createFrameGate } from '../../core/frameGate.js';
+import { gunzipGlb } from '../glbLoader.js';
 
 // Let High follow the display during a move. Keep a ceiling on the lighter
 // tiers and give the GPU a rest once only the ambient scenery is moving.
@@ -81,9 +82,10 @@ function makeCairn({ canvas, horizon, dialog, tip, reset, activate, label, highl
       }
       const [api, bytes] = await Promise.all([
         import('./stage.js'),
-        fetch(new URL('../../../assets/sanctuary/cairn.glb', import.meta.url)).then(res => {
+        // Gzipped by the builder, as the figures are: 2.4 MB to fetch, not 6.2, whatever the host compresses.
+        fetch(new URL('../../../assets/sanctuary/cairn.glb.gz', import.meta.url)).then(async res => {
           if (!res.ok) throw Error('Could not load the Cairn');
-          return res.arrayBuffer();
+          return (await gunzipGlb(new Uint8Array(await res.arrayBuffer()))).buffer;
         }),
       ]);
       if (unavailable || context.isContextLost()) return;
@@ -267,6 +269,9 @@ function makeCairn({ canvas, horizon, dialog, tip, reset, activate, label, highl
       clear();
       size.disconnect();
       delete dialog.dataset.cairn;
+      // Away from it the picture's own memory goes back (every sample of every pixel, some 50 MB on a big screen); the model stays.
+      if (stage && !unavailable) stage.setSize(1, 1);
+      width = height = density = 0;
     },
     update(next) {
       if (!visit || visit.open !== next.open || visit.project !== next.project || visit.stage !== next.stage || visit.portrait !== next.portrait) {

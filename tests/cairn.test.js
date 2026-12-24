@@ -16,6 +16,7 @@ import { CANDLES, HEART_LIGHTS, STATIONS } from '../src/render/sanctuaryScene.js
 import { wandererColours } from '../src/render/wandererLook.js';
 import { marks, plots, sites, tools } from '../src/render/cairn/plan.js';
 import { readCairn } from '../src/render/cairn/model.js';
+import { gunzipGlb } from '../src/render/glbLoader.js';
 import { cairnVisit, destination, framing, celebration, horizonTransform } from '../src/render/cairn/visit.js';
 import { windAt } from '../src/render/cairn/weather.js';
 import { makePennant } from '../src/render/cairn/pennant.js';
@@ -25,7 +26,7 @@ import { createFrameGate } from '../src/core/frameGate.js';
 import { bandIndexAt } from '../src/systems/wake.js';
 
 const shown = Object.keys(sites);
-const model = readFileSync(new URL('../assets/sanctuary/cairn.glb', import.meta.url)).buffer;
+const model = (await gunzipGlb(readFileSync(new URL('../assets/sanctuary/cairn.glb.gz', import.meta.url)))).buffer;
 const parts = new Map(readCairn(model).map((m) => [m.name, m]));
 
 test('moving the Cairn uses the display on High and falls back to ambient pacing once still', () => {
