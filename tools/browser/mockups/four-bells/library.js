@@ -55,7 +55,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
         <button id="ordersTab">${art('sailor')} Orders</button>
         ${berth?`<button id="shopTab">${art('anvil')} Armoury</button>`:''}
       </div>
-      <button id="openLog" class="collection" title="Cards learned, challenges and collection backup"><b id="learned"></b> · Cards learned ›</button>
+      <button id="openLog" class="collection" title="Cards learned, challenges and collection backup"><b id="learned"></b> · Cards ›</button>
       <button id="exitLibrary" aria-label="Discard deck changes">${art('close')}</button>
     </div>
     <div id="outfit" hidden></div>

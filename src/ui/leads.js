@@ -84,7 +84,8 @@ const marksOpen=(s,id)=>{
   return !flagship(port) || progressIn(s,regionOf(port))>=docksNeeded(regionOf(port));
 };
 
-export function leadsPage(game,kind,home) {
+/** `scout` is the lookout's button, for a captain at a dock with a fight ahead. */
+export function leadsPage(game,kind,home,scout='') {
   const {ship:s}=game,all=leads(game),sea=seaOf(game);
   const ready=!s.shore || moored(game);
   const kinds=Object.keys(KINDS).filter(k=>all.some(r=>r.kind===k));
@@ -110,7 +111,7 @@ export function leadsPage(game,kind,home) {
   return `<h3>Leads</h3><p>${objective(s)}</p>
     ${next && ready?`<button class="coast-course lead-next" data-landfall="${next.id}"><strong>${s.shore?'Cast off &amp; plot':'Plot'} · ${next.name}</strong>
       <small>Your next goal · ~${next.distance} nm</small></button>`:''}
-    ${ready?'':'<p>Walk back to your ship to set a course.</p>'}
+    ${scout}${ready?'':'<p>Walk back to your ship to set a course.</p>'}
     ${kinds.length>1?`<div class="lead-kinds" role="group" aria-label="Show">${chip('all','All')}${kinds.map(k=>chip(k,KINDS[k][0])).join('')}</div>`:''}
     <div class="sea-title">${SEAS[sea].name}</div>
     ${wreck}${near.slice(0,NEAR).map(row).join('') || (wreck?'':'<p>Nothing left to find in this sea.</p>')}

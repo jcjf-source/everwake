@@ -124,9 +124,11 @@ async function story() {
   const end=await ship();
   assert.ok(end.sites.includes('tide.2') && !end.sites.includes('tide.1'));
   await tap(deck+' [data-tab=log]');
+  await tap(deck+' .page-tabs [data-tab=log]');
   await tap(deck+' .lantern-log summary');
   assert.ok(await ev(find(deck+' .lantern-log[open]')+'.textContent.includes("Nell")'));
   await shot('lantern-log');
+  await tap(deck+' .page-tabs [data-tab=leads]');
   await tap(deck+' [data-tab=stories]');
   await shot('tide-log');
   await tap(deck+' [data-lead="pines.0"]');
@@ -151,6 +153,7 @@ async function story() {
   assert.equal(await ev('!!'+find(deck+' .isle-job .cold-lantern')),false);
   await shot('tide-empty');
   await tap(deck+' [data-tab=log]');
+  await tap(deck+' .page-tabs [data-tab=log]');
   await has(deck+' .lantern-log');
   console.log('Both Lowtide promises, walking, reload, kit cost, alternate sentries and plot from the log passed.');
 }

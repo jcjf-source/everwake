@@ -26,7 +26,7 @@ import { seaLog } from './seaLog.js';
 import { locker } from './locker.js';
 import { plan, plotIntercept, shelterName } from './sailing.js';
 import { inSight } from '../world/seaLife.js';
-import { contactsBook, lookoutPage, lookoutView, lookoutTurn, studyTarget } from './lookout.js';
+import { contactsBook, lookoutButton, lookoutPage, lookoutView, lookoutTurn, studyTarget } from './lookout.js';
 import { stationsPage } from './stations.js';
 import { firstLight, signalPage } from './signals.js';
 import { charted, hails } from '../systems/seaSignals.js';
@@ -146,7 +146,7 @@ export function fleetPanel(dialog,options,show) {
       case 'escorts': return escorts(s,menu,buttons,tab);
       case 'prows': return prows(s,menu,buttons,tab);
       case 'bounties': return contractsPage(game,menu);
-      case 'leads': return leadsPage(game,kind,atYard(game));
+      case 'leads': return leadsPage(game,kind,atYard(game),atYard(game)?lookoutButton(s,sighting()):'');
       case 'log': return storyPage(game);
       case 'record': return recordPage(panel(),menu);
       case 'progress': return seaLog(game);
@@ -291,6 +291,9 @@ export function fleetPanel(dialog,options,show) {
       layout.group=null;
       pages.scrollTop=0;
       show();
+      // The last report has been read. It stays on the first page alone.
+      const status=get('[role=status]');
+      if(!['deck','view','island'].includes(mode) && status.textContent===s.note) status.textContent='';
       if(tale!=null) pages.querySelector('.legend[open] summary')?.focus();
       return true;
     }

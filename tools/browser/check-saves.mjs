@@ -75,6 +75,7 @@ try {
     d.progress.reach={chains:6,leviathan:false};
     d.progress.insight+=240;
     d.zones.drownedReach.ship.surfaced='dived';
+    delete d.zones.drownedReach.ship.stations; // (paid back, with a word about it)
   });
   await load(harbour);
   assert.equal(insight(await stored()),insight(unpaid)+240);
@@ -97,6 +98,7 @@ try {
   }
   await size(phones[0]);
   await click('#voyage [data-tab=log]');
+  await click('#voyage [data-tab=record]');
   await wait("/^Not saved: browser storage is full/.test(document.querySelector('#voyage .save-line')?.textContent)",'the Log says so too');
 
   // ---- in a sea fight and in one ashore

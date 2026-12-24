@@ -141,6 +141,7 @@ async function yard() {
   const fresh=await ship();
   assert.ok(fresh.bells);
   assert.equal(fresh.bank,12);
+  await click('#voyage nav [data-tab=log]');
   await click('#voyage .lookout-call');
   await wait("!!document.querySelector('.lookout-pattern .charged')");
   await click('.lookout [data-contact-index="1"]');
@@ -524,7 +525,8 @@ async function shipProgression() {
   await practice(fresh,'hunter','bow',true);
   await tap('#pinBuild');
   await tap('[data-role=runner]');
-  await practice(fresh,'runner','guns',true);
+  await tap('#exitLibrary');
+  await tap('#dropDeck');
   assert.equal(await ev(doc+'.querySelectorAll(".trial-result").length'),2);
   console.log('Played both drafts in the same sea trial. Neither spent silver nor awarded a victory.');
   assert.match(await text('.build-lines'),/Silent Hunter/);
@@ -584,6 +586,7 @@ async function shipProgression() {
   assert.equal(await ev(at('#noRole')+'.getAttribute("aria-pressed")'),'true');
   await tap('[data-role=runner]');
   await tap('#exitLibrary');
+  await tap('#dropDeck');
   await wait("!document.querySelector('#crew-orders')");
   assert.deepEqual((await ship()).bells,fresh.bells);
   assert.equal((await ship()).bank,fresh.bank);
