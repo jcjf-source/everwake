@@ -43,7 +43,7 @@ import { recordPage, storyPage } from './recordPage.js';
 import { leadsPage } from './leads.js';
 import { contractsPage } from './workPage.js';
 import { focusAfter, question } from './fleetAsk.js';
-import { PLACES, homeLine, homeNews, isleHome, placeButtons, placeHome, placeLine } from './isleHome.js';
+import { PLACES, homeLine, homeNews, isleHome, placeButtons, placeHome, placeLine, wandererOf } from './isleHome.js';
 
 // The pages about sailing rather than the ship herself: css/ui-kit-reach-screens.css dresses these.
 const SAILING=['view','ports','log','leads','record','progress','stories','legends','salvage','signals','lookout','pilot'];
@@ -105,7 +105,7 @@ export function fleetPanel(dialog,options,show) {
   const atHome=()=>options.isle && s.bells && s.shore==='harbour' && !s.battle && !s.dive && !s.below && atYard(game);
   function home() {
     if(!atHome()) return false;
-    isle??=isleHome(dialog,{ship:s,quality:()=>options.quality,wanderer:options.isle,ambience:options.ambience,sfx:options.sfx,showAll:options.showAll,turn:show,
+    isle??=isleHome(dialog,{ship:s,quality:()=>options.quality,wanderer:wandererOf(game),ambience:options.ambience,sfx:options.sfx,showAll:options.showAll,turn:show,
       go(page) {
         mode=page;ask='';answer=null;pick=null;tale=undefined;
         if(page==='ships') { hull=s.hullId;turn=0; }

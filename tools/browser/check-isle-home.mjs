@@ -164,13 +164,17 @@ try {
     assert.equal(await s.ev("document.querySelector('.isle-place[aria-current]').dataset.place"),'yard');
 
     // Losing the picture leaves the ordinary dock, with every page on it.
-    await s.ev("document.querySelector('.isle-model').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()");
+    await s.ev("(window.__gone=document.querySelector('.isle-model').getContext('webgl2').getExtension('WEBGL_lose_context')).loseContext()");
     await wait("!document.querySelector('.isle-place')",'the ordinary tabs come back');
     assert.equal(await drawn(),false);
     assert.ok(await s.ev("document.querySelectorAll('#voyage .fleet-menu nav button').length>=5"));
     await tap('#voyage [data-tab=harbour]');
     assert.equal(await page(),'harbour');
     await shot(name+'-lost');
+    // And it comes back with the picture.
+    await s.ev('window.__gone.restoreContext()');
+    await wait("!!document.querySelector('.isle-place') && document.querySelector('#voyage').hasAttribute('data-isle')",'the island comes back');
+    assert.equal(await page(),'harbour');
     console.log('ok',name,part ?? '');
   }
 
