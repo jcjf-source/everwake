@@ -6,6 +6,8 @@ import { cleared, landPath } from '../world/seaChart.js';
 import { islandTask, routeRequirement } from '../systems/islandJourneys.js';
 import { moored } from '../systems/fleet.js';
 import { lanternNotes, nellAboard } from '../data/wanderers.js';
+import { BUILDINGS, LAMP } from '../data/harbour.js';
+import { harbourVoices } from '../data/harbourVoices.js';
 
 // The glass catches a little of the player's light. The wick stays dark.
 const lantern=(lit=false)=>`<svg class="cold-lantern" viewBox="0 0 64 92" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round">
@@ -27,6 +29,7 @@ export function lanternLog(s) {
     <p>${lit?'They came this far by your light. On the first morning their own lanterns caught.':
       'They made it this far before their lanterns lost their glow. Now they travel by yours.'}</p>
     ${notes.map(n=>`<b>${n.name} · ${portName(n.port)}</b><blockquote>${n.words}</blockquote>`).join('')}
+    ${harbourVoices(s).map(v=>`<b>${v.name} · ${(BUILDINGS[v.id]??LAMP).name}</b><blockquote>${v.words}</blockquote>`).join('')}
   </details>`;
 }
 

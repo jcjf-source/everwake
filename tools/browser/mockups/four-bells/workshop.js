@@ -30,7 +30,10 @@ export function openWorkshop(port,library) {
 export const draftKit=(s,draft)=>commands(rigOf(draft),{...draft,fit:shipFit(s,draft)});
 export const missingGear=(s,preset)=>equipment({...preset,hullId:s.hullId}).slice(1).filter(m=>grade(s,m.id)<0);
 
+// The workshop's bench on Lantern Isle opens the deck at sea. Nothing is sold there.
+export const afloat=s=>!s.shore;
 function purchase(s,id) {
+  if(afloat(s)) return '';
   const order=stockOrder(s,id);
   if(!order) return '';
   if(order.locked) return '<em>Rare · Break the first chain</em>';
@@ -79,14 +82,17 @@ export function shop(s,draft,kit) {
         m.price?purchase(s,m.id):route||`<em>Defeat ${withThe(SEAS[m.sea].boss)}</em>`}</footer>
     </article>`;
   };
-  return `<div class="supplyHead"><strong>${s.bank} silver</strong><span>Purchases are immediate. Save your deck to equip gear.</span>
+  const sea=afloat(s),aboard=list=>sea?list.filter(m=>modOwned(s,m)):list;
+  const [bought,lost,relics]=[MODS.filter(m=>m.price),LOST_GEAR,MODS.filter(m=>!m.price && !m.wreck)].map(aboard);
+  const gear=sea?MOUNTS.filter(m=>grade(s,m.id)>=0):MOUNTS;
+  return `<div class="supplyHead"><strong>${s.bank} silver</strong><span>${sea?'Nothing is sold at sea. Fit what you own, then save your deck.':'Purchases are immediate. Save your deck to equip gear.'}</span>
     <button data-scroll="upgrades">Treasures · ${used}/${slots} ↓</button></div>
     <h4>Weapons &amp; deck gear <span>One of each · Each supplies two cards</span></h4>
-    <div class="supplies">${MOUNTS.map(m=>quality(m,grade(s,m.id))).join('')}</div>
+    <div class="supplies">${gear.map(m=>quality(m,grade(s,m.id))).join('')}</div>
     <h4 id="upgradesTitle">Treasures · ${used}/${slots} <span>Choose what to carry on this ship</span></h4>
-    <div class="supplies upgrades">${MODS.filter(m=>m.price).map(upgrade).join('')}</div>
-    <h4 id="lostGearTitle">Lost gear <span>Find both parts in any order · Follow routes in the voyage log under Lost gear</span></h4>
-    <div class="supplies relics lost-gear">${LOST_GEAR.map(upgrade).join('')}</div>
-    <h4>Guardian relics <span>These take the same treasure places</span></h4>
-    <div class="supplies relics">${MODS.filter(m=>!m.price && !m.wreck).map(upgrade).join('')}</div>`;
+    <div class="supplies upgrades">${bought.map(upgrade).join('')||(lost.length+relics.length?'':'<p>No treasures aboard.</p>')}</div>
+    ${!lost.length?'':`<h4 id="lostGearTitle">Lost gear <span>Find both parts in any order · Follow routes in the voyage log under Lost gear</span></h4>
+    <div class="supplies relics lost-gear">${lost.map(upgrade).join('')}</div>`}
+    ${!relics.length?'':`<h4>Guardian relics <span>These take the same treasure places</span></h4>
+    <div class="supplies relics">${relics.map(upgrade).join('')}</div>`}`;
 }

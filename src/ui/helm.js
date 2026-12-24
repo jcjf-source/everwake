@@ -14,6 +14,7 @@ import { quake } from './quake.js';
 import { dangerAt } from '../world/seaHazards.js';
 import { createAbyssWatch } from './abyss.js';
 import { createPassage } from './passage.js';
+import { pilotOrder } from './harbour.js';
 
 // Keep the overworld's camera, menus, action row, wake bar and input.
 // The three walking shortcuts give way to the ship, log and optional atlas.
@@ -240,6 +241,10 @@ export function createHelm({current,ui,act,travel,step:nextStep,follow,showFleet
     if (!id) return;
     if (travel.active && id!=='rig') travel.stop();
     if (id==='cast' && !g.ship && !act({type:'fleet',id:'commission'}).ok) return;
+    if (id==='pilot') {
+      id=pilotOrder(g.world,g.ship)?.order;
+      if (!id) { showFleet('pilot');return; }
+    }
     const before=ui.preview;
     if (!act({type:'fleet',id}).ok) return;
     const s=g.ship;
@@ -249,7 +254,8 @@ export function createHelm({current,ui,act,travel,step:nextStep,follow,showFleet
       go(course,!!course?.signal && ui.passage?.meeting?.id===course.signal.id);
       return;
     }
-    if (id==='land' || id==='cast') {
+    if (id==='land' || id==='cast' || id.startsWith('pilot.')) {
+      if (id.startsWith('pilot.')) clear();
       resume();
       centre();
     } else if (before) {
@@ -258,7 +264,7 @@ export function createHelm({current,ui,act,travel,step:nextStep,follow,showFleet
       if(course) Object.assign(ui,{preview:course,selected:course.destination});
     }
     say(id==='rig' && ui.preview ? ui.preview.detail : s.note);
-    sound(id==='cast'?'setOut':id==='land'?'arrive':id==='kit'?'craft':'choose');
+    sound(id==='cast'?'setOut':id==='land' || id.startsWith('pilot.')?'arrive':id==='kit'?'craft':'choose');
     refresh();
     if (s.battle || s.dive) showFleet();
   }

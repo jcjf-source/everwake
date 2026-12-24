@@ -9,6 +9,9 @@ function insignia(p) {
 }
 
 export function locker(s,menu,{selected,group}) {
+  // At sea the forge fits what is aboard, and nothing is sold.
+  const market=!!s.shore;
+  if(!market) group='owned';
   const limit=hullOf(s).slots;
   const rows=menu.filter(o=>o.id.startsWith('part.'));
   function section(id) {
@@ -22,7 +25,7 @@ export function locker(s,menu,{selected,group}) {
       <small>${i+1} · ${PARTS[id].uses?s.bells?'Automatic':'Active':'Passive'}</small>${PARTS[id].name}</button>` :
       `<button data-group="owned"><small>${i+1}</small>Empty</button>`;
   }).join('');
-  const tabs=Object.entries({all:'All',owned:'Owned',market:'Market',locked:'Locked'}).map(([value,label])=>
+  const tabs=Object.entries(market?{all:'All',owned:'Owned',market:'Market',locked:'Locked'}:{}).map(([value,label])=>
     `<button data-group="${value}" aria-pressed="${value===group}">${label}</button>`).join('');
   const cards=rows.map(o=>({o,id:o.id.slice(5)}))
     .filter(({id})=>selected ? s.parts.includes(id)&&!s.slots.includes(id) : group==='all'||section(id)===group)
@@ -42,5 +45,5 @@ export function locker(s,menu,{selected,group}) {
       <div class="fleet-grid"><button data-order="part.${selected}">Remove ${name}</button><button data-clear-slot>Cancel</button></div>`
       :s.bells?'<p>Fittings trigger automatically. Charges refill each fight. Choose a slot to swap a fitting. Change the cards in your hand at Captain’s deck.</p>':'<p>Choose a slot to change it. Active cards refill each fight. Passive fittings are always in effect.</p>'}
     ${selected?'<div class="sea-title">Available replacements</div>':'<div class="locker-filter">'+tabs+'</div>'}
-    <div class="fleet-grid">${cards||(selected?'<p>No spare fittings.</p><button data-group="market">Visit market</button>':'<p>No fittings in this group.</p>')}</div>`;
+    <div class="fleet-grid">${cards||(selected?'<p>No spare fittings.</p>'+(market?'<button data-group="market">Visit market</button>':''):'<p>No fittings in this group.</p>')}</div>`;
 }
