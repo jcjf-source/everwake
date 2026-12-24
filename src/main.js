@@ -1036,7 +1036,10 @@ async function boot() {
     feelWakestorm(lastEvents);
     if (result.ok) tellTurn(action, lastEvents, was);
     if (result.ok) feelCollapse(lastEvents);
-    if (result.ok) for (const { key, hint } of hintText.hintsFor(lastEvents, game.battle)) hints.once(key, hint);
+    if (result.ok) for (const { key, hint } of hintText.hintsFor(lastEvents, game.battle)) {
+      // (Below the stair the land doesn't wake, and there is no sanctuary to go home to: that note would mislead.)
+      if (key !== 'wake' || !world.harbour) hints.once(key, hint);
+    }
     // The Stair-warden has fallen: its last track comes in on the blow.
     if (lastEvents.some((e) => e.type === 'enemyDefeated' && e.guardian)) music.playWayDown();
     if (result.ok && result.ended) pendingEnd = lastEvents.find((e) => e.type === result.ended.outcome);

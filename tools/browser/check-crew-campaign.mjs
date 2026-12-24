@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { startSession, VIEWPORTS } from './cdp.mjs';
 import { startReachPreview } from '../serve.mjs';
+import { answerLight } from './firstShip.mjs';
 import '../previewReach.js?orders';
 import { example } from '../../src/bells/example.js';
 import { plot } from '../../src/bells/battle.js';
@@ -20,7 +21,9 @@ const late=process.argv.includes('--late');
 const s=await startSession();
 const ships=process.argv.includes('--ships');
 const legacy=process.argv.includes('--legacy-tactics');
-const {server,url}=await startReachPreview({combat:legacy || process.argv.includes('--tactics'),ships});
+// The first voyage is played as a newcomer sees it: a short dock page, one lit order, notes and the coach.
+const newcomer=process.argv.includes('--first-voyage');
+const {server,url}=await startReachPreview({combat:legacy || process.argv.includes('--tactics'),ships,teach:newcomer});
 const {ev,send,frame}=s;
 const ship=()=>ev("JSON.parse(sessionStorage.getItem('everwake.save'))?.zones.drownedReach.ship");
 const wait=async (expr,ms=35000)=>assert.ok(await s.until(()=>ev(expr),ms),expr);
@@ -214,6 +217,7 @@ async function intercept() {
   await wait("!!document.querySelector('#voyage[open] [data-dest=gulls]')");
   await click('[data-dest=gulls]');
   await click('[data-sail]');
+  await answerLight(s);
   await ready('#loading[hidden]');
   const start=await ship();
   assert.equal(start.quarry,'gulls');
@@ -333,7 +337,9 @@ async function firstVoyage() {
   const start=await ship();
   assert.equal(start.miles,0);
   assert.ok(start.course);
-  await click('.hud-button--sail-hail');
+  // Sail itself stops for the first light.
+  assert.equal(await ev("!!document.querySelector('.hud-button--sail-hail')"),false);
+  await click('.hud-button--sail-route');
   await wait("!!document.querySelector('.hud-button--stop-sail')");
   await click('.hud-button--stop-sail');
   assert.deepEqual((await ship()).course,start.course);

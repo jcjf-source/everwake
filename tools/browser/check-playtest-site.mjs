@@ -9,6 +9,7 @@ import { stage, PLAYTEST_PAGE } from '../stage-site.mjs';
 import { SAVE_KEY } from '../../src/systems/saveSlot.js';
 import { PLAYTEST_PREFIX } from '../../src/systems/playtestSlot.js';
 import { startSession, VIEWPORTS } from './cdp.mjs';
+import { answerLight, takeShip } from './firstShip.mjs';
 
 const site = mkdtempSync(join(tmpdir(), 'everwake-site-'));
 stage(site);
@@ -48,12 +49,17 @@ try {
   assert.ok(!asked.some(p => /world\/reach\.js|previewReach|crew-orders|reach-playtest/.test(p)), 'the public game asked for the expansion');
 
   await s.send('Page.navigate', { url: url + PLAYTEST_PAGE });
-  await wait(`!!document.querySelector('.hud-button--cast') && ${quiet}`, 'the harbour');
+  await wait(`!!document.querySelector('.hud-button--sail') && ${quiet}`, 'the harbour');
   await s.settleDialog('#start-dialog');
+  // The playtest teaches: the card names the first step and a note says why.
+  assert.match(await s.ev("document.querySelector('#trail').innerText"), /Choose your ship/);
+  await wait("/Break the first chain/.test(document.querySelector('.hint:not([hidden])')?.innerText)", 'the first note');
+  assert.equal(await s.ev("document.querySelectorAll('#context-actions .hud-button--lead').length"), 1);
   assert.equal(await s.ev('document.title'), 'Everwake · Playtest');
   assert.equal((await own()).activeZone, 'drownedReach');
   assert.equal(await stored(SAVE_KEY), ordinary, 'the public save changed');
   await shot('harbour');
+  await takeShip(s, { touch: true });
   await tap('.hud-button--cast');
   await wait(`!!document.querySelector('#app[data-at-sea]') && ${quiet}`, 'at sea');
   const at = await own();
@@ -68,6 +74,7 @@ try {
   // Sail into the first fight, and see its cards.
   await tap('#trail .trail__target');
   await tap('.hud-button--sail-route');
+  await answerLight(s);
   await wait("!!document.querySelector('#crew-orders')", 'the first sea fight');
   await wait("!document.querySelector('#orders-shell > button')", 'its cards are dealt');
   await s.wait(2500);
