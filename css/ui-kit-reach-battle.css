@@ -494,3 +494,13 @@
 /* A land fight's phase plate. The main kit's phone rule widens the edge of anything in the Wake meter's place, and this
    one had no frame there to widen: it drew a thick flat band. */
 #battle-dialog .battle-top .landing-title { border: 5px solid transparent; border-image: var(--reach-frame-abyssal-img) / 5px round; padding-block: 1px; }
+/* The first dock's free improvement is the step the task card names: lit, and before the way out. */
+#voyage .fleet-grid .tune-reward.coast-course {
+  order: -1;
+  border: 7px solid transparent;
+  border-width: 7px 16px;
+  border-image: var(--kr-beacon) / 9px 19px stretch;
+  background: transparent;
+  box-shadow: none;
+  color: #fff6e6;
+}

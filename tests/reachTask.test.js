@@ -100,19 +100,19 @@ test('in every sea there is a named next step until the Leviathan is dead',()=>{
       if(next.quest==='tune') s.bells.builds[0]={...fittedDeck(s),tuned:'bullseye'};
       const {label,note}=reachStep(g);
       assert.equal(label,!sea && !i?'Take your first island':'Take island '+(i+1)+' of '+docksNeeded(sea));
-      const id=ports.find(p=>note==='Cast off for '+portName(p));
+      const id=ports.find(p=>note==='Cast off for '+portName(p).replace(/^The /,'the '));
       assert.ok(id && !cleared(s,id),note);
       assert.match(departure(g),new RegExp('data-landfall="'+id+'"'));
       win(g,id);
     }
     if(reachStep(g).quest==='tune') s.bells.builds[0]={...fittedDeck(s),tuned:'bullseye'};
     const end=ports.at(-1);
-    assert.equal(reachStep(g).label,'Take '+portName(end));
+    assert.equal(reachStep(g).label,'Take '+portName(end).replace(/^The /,'the '));
     win(g,end);
     assert.equal(reachStep(g).quest,'boss');
     assert.equal(departure(g),'');
     moor(g,'harbour');
-    assert.equal(reachStep(g).note,'Cast off for '+portName(end));
+    assert.equal(reachStep(g).note,'Cast off for '+portName(end).replace(/^The /,'the '));
     moor(g,end);
     s.chains++;
     assert.equal(!!seaOpened(g),sea===0);

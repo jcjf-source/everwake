@@ -13,7 +13,10 @@ import { hexDistance } from '../world/hex.js';
 import { wayTo } from './bearings.js';
 import { bearing, nameAt } from './sailing.js';
 
-const crown=()=>portName(REGIONS[0].at(-1));
+// Names that carry their own article take a small one inside a line.
+const inLine=name=>name.replace(/^The /,'the ');
+const boss=sea=>'the '+SEAS[sea].boss.replace(/^The /,'');
+const crown=()=>inLine(portName(REGIONS[0].at(-1)));
 /** A note for each new kind of step, told once (ui/hints.js). `about` is the
  * step or the course that brought it up. */
 const NOTES={
@@ -52,16 +55,16 @@ function sailStep(game) {
   if(s.finished) return null;
   const end=REGIONS[sea]?.at(-1);
   if(end && cleared(s,end) && !s.bounty && !s.convoy) {
-    return s.shore===end?{quest:'boss',label:'Break the chain',note:'Face '+SEAS[sea].boss+', at the dock',page:'deck'}:
-      {quest:'cast',label:'Face '+SEAS[sea].boss,note:'Cast off for '+portName(end),mark:end};
+    return s.shore===end?{quest:'boss',label:'Break the chain',note:'Face '+boss(sea)+', at the dock',page:'deck'}:
+      {quest:'cast',label:'Face '+boss(sea),note:'Cast off for '+inLine(portName(end)),mark:end};
   }
   const to=bearing(game),name=to && nameAt(w,s,to);
-  const go={quest:'cast',note:'Cast off for '+name,mark:to && to.q+','+to.r};
+  const go={quest:'cast',note:'Cast off for '+(name && inLine(name)),mark:to && to.q+','+to.r};
   if(s.convoy) return {...go,label:'Bring the convoy in'};
   if(s.bounty) return {...go,label:'Hunt your bounty'};
   if(!end) return {...go,label:'Slay the Leviathan'};
   const docks=REGIONS[sea].slice(0,-1).filter(id=>cleared(s,id)).length,need=docksNeeded(sea);
-  if(docks>=need) return {...go,label:'Take '+portName(end),note:'Cast off · The last island here'};
+  if(docks>=need) return {...go,label:'Take '+inLine(portName(end)),note:'Cast off · The last island here'};
   return {...go,label:!sea && !docks && !s.season?'Take your first island':'Take island '+(docks+1)+' of '+need};
 }
 

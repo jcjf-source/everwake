@@ -17,7 +17,7 @@ export function deckButton(s,enabled) {
     wins<SPECIALISE_WINS?wins+'/'+SPECIALISE_WINS+' wins on '+hull.name:'Compare three roles and crew posts';
   return `<button data-crew-deck><strong>Captain’s deck <span>· ${build.mods.length}/${sockets(s)} sockets</span></strong>
     <small>${weapon.name} · ${fitting.name} · ${active?active.name+' tuned':'Edit cards &amp; buy gear'}</small></button>
-    ${tune?'<button class="tune-reward" data-crew-deck="tune"><strong>Tune a hull card</strong><small>First dock secured · Free upgrade</small></button>':
+    ${tune?'<button class="tune-reward coast-course" data-crew-deck="tune"><strong>Improve a ship card</strong><small>Free, once a dock is yours</small></button>':
       active?`<button class="tune-reward" data-crew-deck="roles"><strong>${role?.name??'Ship roles'}</strong><small>${hint}</small></button>`:''}`;
 }
 

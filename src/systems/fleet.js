@@ -389,7 +389,7 @@ function finishSite(game,t) {
     s.note=portName(s.shore)+' secured. +'+pay+' silver and cargo banked. Your crew can repair here. +1 drill.'
       +(key && !s.recruits?.includes(key)?' '+OFFICERS[key].name+' comes aboard with an unlit lantern. See Log.':'');
     if(s.bells && !s.season && s.sites.filter(id=>id.endsWith('.3')).length===1)
-      s.note+=' Tune a hull card for free at the dock.';
+      s.note+=' Improve a ship card for free at the dock.';
     if (promised) {
       s.sworn=s.sworn.filter(id=>id!==s.shore);
       s.honours??=[];

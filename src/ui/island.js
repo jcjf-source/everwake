@@ -1,6 +1,7 @@
 import { mateText } from '../bells/shipText.js';
 import { guidePage } from './signals.js';
 import { islandJob } from './islandJobs.js';
+import { islandTask } from '../systems/islandJourneys.js';
 import { shoreHint } from './firstChain.js';
 import { hasDock, onCoast, siteToTake } from '../systems/firstChain.js';
 import { landPath, port } from '../world/seaChart.js';
@@ -82,6 +83,8 @@ export function islandPage(game,mission,foe,menu,buttons,open) {
   const bonus=25+region*5;
   const oath=story?`<p><b>Oath · ${story.oath}.</b> ${oathAt(s.shore).text}. Open this dock for ${bonus} bonus silver and an honour for ${BANNERS[region].name}.</p>`:'';
   const focus=siteToTake(s);
+  // The way on comes first, in sight. A job is on top only where it can be done.
+  const atJob=!!islandTask(game)?.nearby;
   const spots=mission.map(t=>{
     if (t.index===0 && offered) return '';
     const steps=t.nearby || t.needs || t.done ? 0 : landPath(game,t.at)?.length-1;
@@ -93,14 +96,15 @@ export function islandPage(game,mission,foe,menu,buttons,open) {
   return `<div class="shore-plans">
     <small>${SEAS[region].name} · ${dock?'At the ship':'Inland'} · ${player.health}/${player.maxHealth} health</small>
     <h3>${portName(s.shore)}</h3>
-    ${meetWanderer(s,mission[0])}
-    ${islandJob(game)}
+    ${atJob?islandJob(game):''}
     ${shoreHint(game,mission,dock)}
     ${sworn(s)?oath+buttons(menu.filter(o=>o.id==='withdraw')):untested&&story?
       (offered?'<div class="fleet-grid">'+'<button class="coast-course" data-order="site.0"><strong>Take supplies</strong><small>+1 repair kit. Heals up to 20.</small></button>'+
         buttons([{...offered,label:'Swear an oath',hint:oathAt(s.shore).text+'. +'+bonus+' silver if you win here.'}])+'</div>':
       onCoast(s)?'':'<p>Visit '+story.names[0]+' before either sentry for supplies or a harder oath.</p>'):''}
     <div class="fleet-grid">${spots}</div>
+    ${meetWanderer(s,mission[0])}
+    ${atJob?'':islandJob(game)}
     ${guidePage(game,menu,mission)}
     ${foe && (hasDock(s) || !s.bells)?partySheet(s,foe,dock,menu,open):''}
     <div class="fleet-grid">${dock ? buttons(menu.filter(o=>['cast','boss','rest'].includes(o.id))) : onCoast(s) && mission[3].done?'':'<button data-walk="dock">Walk back to ship</button>'}

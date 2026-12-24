@@ -22,7 +22,8 @@ import { shipSystems } from './shipSystems.js';
 import { shipAtBerth } from '../systems/shipyard.js';
 import { legendBook, lostGearBook } from './legendBook.js';
 import { LOST_GEAR } from '../bells/salvage.js';
-import { modOwned } from '../bells/armoury.js';
+import { canTune } from '../bells/tuning.js';
+import { fittedDeck, modOwned } from '../bells/armoury.js';
 import { BANNERS, bannerRank, honours } from '../data/banners.js';
 import { islandPage, islandSight } from './island.js';
 import { islandLog, questCount, lanternLog } from './islandJobs.js';
@@ -288,13 +289,14 @@ export function fleetPanel(dialog,options,show) {
       case 'progress': return tab('log','Back to log')+seaLog(game);
       default: {
         if (!s.shore) return sea(menu);
-        const plot=departure(game);
+        const boss=menu.find(o=>o.id==='boss'),tune=canTune(s) && !fittedDeck(s).tuned;
+        const plot=departure(game,!tune);
         // Nothing sailed yet: a ship to choose, somewhere to go, and the deck.
         if (s.bells && !options.showAll && !hasDock(s) && !s.miles && !s.kills) return `${dockHulls(s,menu,true)}
           <div class="fleet-grid">${plot}${deckButton(s,w.shipping.bells)}</div>
           <p>${playtestKept()?'This playtest saves on this device. Export a file from the Log for a copy to keep.':'This playtest saves in this tab. Export a file from the Log before closing it.'}</p>`;
         return `${seaOpened(game)}${dockHulls(s,menu)}
-          <div class="fleet-grid">${plot}${buttons(menu.filter(o=>['boss','cast'].includes(o.id) || o.id==='rest' && !plot || o.id==='refit'&&!o.disabled))}
+          <div class="fleet-grid">${boss?`<button ${tune?'':'class="coast-course" '}data-order="boss"><strong>${boss.label}</strong><small>${boss.hint}</small></button>`:''}${plot}${buttons(menu.filter(o=>o.id==='cast' || o.id==='rest' && !plot || o.id==='refit'&&!o.disabled))}
           ${deckButton(s,w.shipping.bells)}
           ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Upgrade ship')}</div>
           ${lastWatchPanel(s,true)}

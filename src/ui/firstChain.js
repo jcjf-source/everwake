@@ -28,9 +28,10 @@ export function nextPort(game) {
   const at=bearing(game),island=at && w.islands.find(p=>hexEquals(p.landing.water,at));
   return island && island.id!==s.shore?{id:island.id,name:island.name,at,distance:hexDistance(s.at,at)}:null;
 }
-export function departure(game) {
+/** `lit` unless something at the dock comes first: one beacon to a page. */
+export function departure(game,lit=true) {
   const first=nextPort(game);
-  return first?`<button class="coast-course" data-landfall="${first.id}"><strong>Cast off &amp; plot</strong>
+  return first?`<button ${lit?'class="coast-course" ':''}data-landfall="${first.id}"><strong>Cast off &amp; plot</strong>
     <small>${first.name} · ~${first.distance} nm</small></button>`:'';
 }
 
