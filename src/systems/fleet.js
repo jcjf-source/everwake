@@ -7,7 +7,7 @@ import { recoverGear } from '../bells/salvage.js';
 import { hullTraining, SPECIALISE_WINS, VETERAN_WINS } from '../bells/progression.js';
 import { canTune } from '../bells/tuning.js';
 import { answerSignal, guideOrders, hails, signalOptions, spendWatch, useGuide } from './seaSignals.js';
-import { onCoast, coastObjective } from './firstChain.js';
+import { onCoast, coastObjective, sentriesToGo } from './firstChain.js';
 import { hashInts } from '../core/rng.js';
 import { SEAS, REGIONS, regionOf, flagship, portName, docksNeeded, inWords, inText, withThe, asStart } from '../data/archipelago.js';
 import { capacity, fitted, PARTS, HULLS } from '../data/shipyard.js';
@@ -106,11 +106,11 @@ export function siteOrders(game) {
   const s=game.ship;
   return (game.world.chart.sites[s.shore] ?? []).map(site=>{
     const done=s.sites.includes(site.id);
-    const needs=site.index===3 && ![1,2].every(i=>s.sites.includes(s.shore+'.'+i));
+    const needs=site.index===3 && sentriesToGo(s)>0;
     const enemies=site.foes.map(id=>ENEMY_TYPES[id].name).join(' + ');
     const nearby=near(site.at,game.player.position);
     return { ...site, done, needs, nearby, enemies,
-      hint:done ? 'Cleared' : needs ? 'Get past both sentries first' : site.index ? enemies : 'Supplies and dive chart' };
+      hint:done ? 'Cleared' : needs ? (sentriesToGo(s)===2?'Beat both sentries first':'Beat a sentry first') : site.index ? enemies : 'Supplies and dive chart' };
   });
 }
 

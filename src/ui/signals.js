@@ -105,6 +105,6 @@ export function guidePage(game,menu,mission) {
   const offers=menu.filter(o=>o.id.startsWith('guide.'));
   if(!offers.length) return '';
   return `<div class="signal-guide"><strong>A guide knows a path inland</strong>
-    <p>Bypass one sentry in ${inText(SEAS[regionOf(game.ship.shore)].name)}. Give up its cargo and the chance to swear an oath here.</p>
+    <p>Bypass one sentry in ${inText(SEAS[regionOf(game.ship.shore)].name)}, and the last guard will fight. Give up its cargo and the chance to swear an oath here.</p>
     <div class="fleet-grid">${offers.map(o=>`<button data-order="${o.id}">${o.label}<small>${mission[Number(o.id.at(-1))].name}</small></button>`).join('')}</div></div>`;
 }

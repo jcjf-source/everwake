@@ -47,8 +47,11 @@ export const REGIONS = outlying.map((rows,i) => i
   ? rows.map(r=>r[0]) : ['gulls','pines','tide','moss','steps','bell','crown']);
 export const regionOf = id => Math.max(0,REGIONS.findIndex(row=>row.includes(id)));
 /** Docks to secure in each sea before its fortress will answer. Every text that counts them reads it here. */
-const ASKED = REGIONS.map(()=>4);
+const ASKED = REGIONS.map((_,sea)=>sea?3:4);
 export const docksNeeded = sea => ASKED[sea];
+/** Sentries to get past before an island’s last guard will fight: one on an ordinary island, both at a fortress.
+ * An oath always asks for both. The rule itself is sentriesToGo in systems/firstChain.js. */
+export const sentriesNeeded = id => flagship(id) ? 2 : 1;
 export const inWords = n => ['no','one','two','three','four','five','six'][n] ?? String(n);
 export const flagship = id => REGIONS[regionOf(id)].at(-1) === id;
 export const portName = id => ARCHIPELAGO.find(p=>p.id===id)?.name;

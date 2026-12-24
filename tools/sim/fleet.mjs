@@ -21,9 +21,10 @@ import { equipCrew, playCrew } from './crewOrders.mjs';
 import { WALKS } from './vaultRoutes.mjs';
 import { QUESTS, earned, questAt, progressAt } from '../../src/data/islandQuests.js';
 import { islandTask } from '../../src/systems/islandJourneys.js';
+import { sentriesToGo } from '../../src/systems/firstChain.js';
 import { createTurnSystem } from '../../src/core/game.js';
 import { serializeGame, restoreGame } from '../../src/systems/persistence.js';
-import { REGIONS } from '../../src/data/archipelago.js';
+import { REGIONS, docksNeeded } from '../../src/data/archipelago.js';
 import { LOST_GEAR } from '../../src/bells/salvage.js';
 import { fittedDeck } from '../../src/bells/armoury.js';
 import { hullOf, PARTS } from '../../src/data/shipyard.js';
@@ -382,6 +383,8 @@ function secure(id) {
       if (s.shore!==id) break;
       if (i===0 && !full && game.player.health===game.player.maxHealth) continue;
       if (i===3 && siteOrders(game)[3].needs) break;
+      // The direct route leaves a sentry it doesn't have to fight.
+      if (!full && (i===1 || i===2) && !sentriesToGo(s)) continue;
       raid(i);
     }
     if (s.shore===id && !cleared(s,id)) command('tow');
@@ -595,7 +598,7 @@ function campaign() {
   for(const [i,row] of REGIONS.entries()) {
     const left=row.slice(0,-1);
     if(signals) answerLight(i,'skiff');
-    for(let n=0;n<(full?6:4);n++) {
+    for(let n=0;n<(full?6:docksNeeded(i));n++) {
       const distance=id=>hexDistance(s.at,mooring(w,id));
       const priority=id=>quests && !full?(id==='gulls'?2:Number(!!questAt(id))):0;
       left.sort((a,b)=>priority(b)-priority(a) || distance(a)-distance(b));

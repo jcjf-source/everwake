@@ -1,7 +1,7 @@
 import { COAST_END, COAST_LINES, COAST_MORNING, KEEPER_NOTES } from '../data/keeperNotes.js';
 import { portName } from '../data/archipelago.js';
 import { cleared } from '../world/seaChart.js';
-import { coastPorts, coastRoutes, nextLandfall, nextSite, onCoast } from '../systems/firstChain.js';
+import { coastPorts, coastRoutes, nextLandfall, nextSite, onCoast, sentriesToGo } from '../systems/firstChain.js';
 import { atYard } from '../systems/fleet.js';
 import { FOES } from '../systems/naval.js';
 
@@ -47,7 +47,7 @@ export function coastBook(game,log=false) {
   const notes=log && s.sites.filter(id=>id.endsWith('.3')).map(id=>keeperEntry(s,id.split('.')[0])).join('');
   const launch=s.shore?'Cast off &amp; plot':'Plot a course';
   const head=`<div class="coast-head"><strong>${title}</strong>${lamps(count,4)}<span>${count}/4</span></div>`;
-  const body=`<p>${text}</p>${!count?'<p>Choose any four islands. Break the blockade, get past the sentries and beat the final guard ashore.</p>':''}
+  const body=`<p>${text}</p>${!count?'<p>Choose any four islands. Break the blockade, beat a sentry, then the last guard ashore.</p>':''}
     ${routes.length?`<b>${launch}</b><div class="fleet-grid">${routes.map(route=>course(game,route)).join('')}</div>`:''}
     ${log?notes:'<button class="coast-log" data-tab="log">Read the log</button>'}`;
   return s.chains?`<details class="coast-book"><summary>The missing keepers · ${ports}/6</summary>${body}</details>`:
@@ -62,6 +62,7 @@ export function shoreHint(game,mission,dock) {
   }
   const n=nextSite(s);
   const task=n===0?'Search for supplies or take the harder oath':
-    n===3?'Defeat the guard to secure the anchorage':'Take the sentry with your land deck';
+    n===3?'Beat the last guard to open the dock':
+    'Beat the sentry'+(sentriesToGo(s)===1?', then the last guard':'');
   return `<div class="coast-next"><b>${mission[n].name}</b> · ${task}.</div>`;
 }

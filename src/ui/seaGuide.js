@@ -1,7 +1,7 @@
 import { whereKept } from './voyageSave.js';
 import { crossingAdvice } from '../bells/crossing.js';
 import { SEA_RULES } from '../data/seaRules.js';
-import { SEAS } from '../data/archipelago.js';
+import { SEAS, docksNeeded, inWords } from '../data/archipelago.js';
 import { WATERS } from '../data/seaWaters.js';
 import { practiceBoard, tryHeading } from './helmPractice.js';
 import { objective } from '../systems/fleet.js';
@@ -28,7 +28,7 @@ export function guidePages(s,fleet) {
     page('voyage','Voyage','The six chains',
       part('Your orders',objective(s))+
       part('First crossing',s.bells?'Choose a free hull. Cast off & plot sets a course you can inspect, change or sail. Scout Gull Rock or pick a different beach. The Skiff boosts hits with a free Rally. The Cutter has a bigger hold. Follow the missing keepers in the captain’s log.':'Set sail at Lantern Isle. Tap the compass to plot Gull Rock. Scout its blockade before committing. The skiff can come about once for free each round.')+
-      part('Hold a stretch of coast','Take four islands in one sea. That opens its fortress. Beat the captain ashore, then challenge the guardian from the dock to break a chain.')+
+      part('Hold a stretch of coast','Take '+inWords(docksNeeded(Math.min(5,s.chains)))+' islands in one sea. That opens its fortress. Beat the captain ashore, then challenge the guardian from the dock to break a chain.')+
       part('Keep the voyage',whereKept()+' Export campaign at a dock or in Log for a copy to keep. Menu → Import save carries on from it, here or on another device.'));
     page('helm','Sailing','Read the water',
       part('Set a course','Tap nearby water to move. Tap farther water, an island or the compass to plot, then tap again to sail. Under way, tap water to steer or the ship to stop. Chart reaches distant ports.')+
@@ -69,12 +69,12 @@ export function guidePages(s,fleet) {
       part('After a loss','Look in Log for the last watch and a route back to your cargo. Check Scout before trying that fight again.'));
   }
   page('shore','Ashore','Take the island',
-    part('Make landfall','Go ashore after the blockade. Search the supply site for a repair kit, health and a dive chart. Inspect the sentries and final guard under Island. Walk to them to fight with your deck.')+
+    part('Make landfall','Go ashore after the blockade. Search the supply site for a repair kit, health and a dive chart. Look over the sentries and the last guard under Island. Walk to them to fight with your deck. Beat one sentry and the last guard will fight. At a fortress, beat both.')+
     part('Ruins and dungeons','Look under Log → Island stories. Each sea pairs a ruin with a dungeon. Follow the trail from either beach. Complete one promise and recover the relic for a benefit that lasts this tide. A dungeon uses the ship’s lamp oil. Leave or restart to refill it at the cost of unbanked finds.')+
     part('Wanderers','Others tried the descent before you. Some lost their lantern’s glow. Look for a cold lantern on shore or a distress flare at sea. Secure an officer’s island to bring them aboard. Read their words in the Log.')+
     part('Pick a party','Build the launch under Crew. Shields turn Guard into protection, Hooks reward basic attacks and Lamp divers feed weapon skills. Change parties on the beach. Choose a first mate at a secure dock for bonuses at sea and ashore.')+
     part('Spend your drills','Each outpost and every fourth sea victory earns a drill. Spend them on launch levels, honing or cutting cards. Your launch limits the company rank you can bring ashore.')+
-    part('Keep an oath','Swear at the supply site before defeating or bypassing any sentry. An oath requires both fights and the final guard. The cleared anchorage gives your own crew a safe place to repair and refit. Follow the ship marker back to your boat.'));
+    part('Keep an oath','Swear at the supply site before defeating or bypassing any sentry. An oath requires both sentries and the last guard. The cleared anchorage gives your own crew a safe place to repair and refit. Follow the ship marker back to your boat.'));
   page('wrecks','Diving','Below the keel',
     part('Plan your ascent','Lower the bell at a marked wreck. Each row down costs air. Changing lane costs one extra. Leave one air per row for the ascent. Spend a repair kit to pump five air once per dive.')+
     part('A fitting for each sea',`Pass through both gold seals and reach bottom with a rated bell. Lifting the fitting costs ${LIFT_AIR} extra air and adds ${LIFT_WAKE} Wake. Surface alone takes the ordinary haul. Cut free leaves the wreck open to retry.`)+

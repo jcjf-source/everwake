@@ -7,7 +7,7 @@ import { seaBrief } from './seaRules.js';
 import { beacons, beaconRange, BEACON_HUSH, stormy } from '../world/seaWeather.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { landPath, seaPath, port, cleared } from '../world/seaChart.js';
-import { SEAS, REGIONS, regionOf, flagship, inText, portName } from '../data/archipelago.js';
+import { SEAS, REGIONS, docksNeeded, inWords, regionOf, flagship, inText, portName } from '../data/archipelago.js';
 import { PARTS, hullOf, knots } from '../data/shipyard.js';
 import { diveList, showDive } from './dive.js';
 import { OFFICERS, drills, mate, renown, landingRules, landingRank } from '../data/company.js';
@@ -47,7 +47,7 @@ import { signalButton, signalPage } from './signals.js';
 import { charted, hails } from '../systems/seaSignals.js';
 import { coastBook, departure } from './firstChain.js';
 import { seaTale, seaTales } from './seaTale.js';
-import { coastRoutes } from '../systems/firstChain.js';
+import { coastRoutes, sentriesToGo } from '../systems/firstChain.js';
 import { daybreak } from './daybreak.js';
 
 // The pages about sailing rather than the ship herself: css/ui-kit-reach-screens.css dresses these.
@@ -115,9 +115,9 @@ export function fleetPanel(dialog,options,show) {
       const open=i<=s.chains;
       return `<div class="sea-title" style="color:${sea.colour}">${i+1} · ${sea.name} · ${progressIn(s,i)}/7</div>
         <p>${text(sea.lore)}</p>${seaBrief(i,null,s)}<div class="fleet-grid">${places.map(p=>{
-          const need=flagship(p.id) && progressIn(s,i)<4;
+          const need=flagship(p.id) && progressIn(s,i)<docksNeeded(i);
           const guard=w.chart.marks.find(m=>m.id===p.id);
-          const label=cleared(s,p.id) ? 'Safe anchorage' : !open ? 'Sealed' : need ? 'Four outposts needed'
+          const label=cleared(s,p.id) ? 'Safe anchorage' : !open ? 'Sealed' : need ? 'Needs '+inWords(docksNeeded(i))+' docks'
             : s.taken.includes(p.id) ? 'Open beach' : FOES[guard.kind].name;
           const ally=stranded(s,p.id);
           return `<button data-dest="${p.id}" ${!open || need ? 'disabled':''}><strong>${flagship(p.id)?'◆ ':''}${p.name}</strong>
@@ -348,8 +348,8 @@ export function fleetPanel(dialog,options,show) {
     get('.vault-screen').replaceChildren();
     if (mode==='island' && STORIES[s.shore] && s.note.startsWith(islandLine(s))) {
       get('[role=status]').textContent=w.chart.inland[s.shore]?
-        'Follow the trail or challenge the sentries. Defeat the final guard to secure the anchorage.':
-        'Defeat the sentries and final guard to secure the anchorage. Follow your ship marker to return.';
+        'Follow the trail or fight a sentry. Beat the last guard to open the dock.':
+        'Beat '+(sentriesToGo(s)===2?'both sentries':'a sentry')+', then the last guard, to open the dock. Your ship’s mark leads back.';
     }
     if (s.dive) {
       get('header [data-close]').textContent='Pause';

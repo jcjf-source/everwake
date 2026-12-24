@@ -10,7 +10,7 @@ import { inSight, leviathan, roamers, seaMark } from '../world/seaLife.js';
 import { capacity, hullOf } from '../data/shipyard.js';
 import { courseLabel, courseWater, dangerText, flowText, sailingSpeed, seaWatch, watchPoint } from './seaOutlook.js';
 import { destination as convoyPort } from '../data/convoys.js';
-import { flagship, regionOf, REGIONS } from '../data/archipelago.js';
+import { docksNeeded, flagship, inWords, regionOf, REGIONS } from '../data/archipelago.js';
 import { canDock, fleetOrders, markGain, markName, patrolSpoils, progressIn } from '../systems/fleet.js';
 import { charted, hails, signalStop } from '../systems/seaSignals.js';
 import { coastRoutes } from '../systems/firstChain.js';
@@ -213,8 +213,8 @@ export function tap(game,h,preview,travelling,inspect=false) {
   if (!w.isSailable(to)) return {kind:'blocked',at:h,
     message:w.tileAt(h)?.sea==='reef'?'Coral reef · Choose open water.':'No passage through these waters.'};
   if (island && !unlocked(s,island.id)) return {kind:'blocked',at:h,message:island.name+' is sealed. Break its chain first.'};
-  if (island && flagship(island.id) && progressIn(s,regionOf(island.id))<4)
-    return {kind:'blocked',at:h,message:'Secure four islands in this sea to open '+island.name+'.'};
+  if (island && flagship(island.id) && progressIn(s,regionOf(island.id))<docksNeeded(regionOf(island.id)))
+    return {kind:'blocked',at:h,message:'Secure '+inWords(docksNeeded(regionOf(island.id)))+' islands in this sea to open '+island.name+'.'};
   if (!inspect && !travelling && same(preview?.destination,to)) return {kind:'travel',preview};
   const next=plan(game,to);
   if (!next) return {kind:'blocked',at:h,message:'No clear water route.'};
@@ -233,7 +233,7 @@ export function bearing(game) {
   if (coast) return coast.at;
   if (!cleared(s,'gulls') && !s.chains) return mooring(w,'gulls');
   const ports=REGIONS[s.chains];
-  if (progressIn(s,s.chains)>=4) return mooring(w,ports.at(-1));
+  if (progressIn(s,s.chains)>=docksNeeded(s.chains)) return mooring(w,ports.at(-1));
   const goals=ports.slice(0,-1).filter(id=>!cleared(s,id)).map(id=>mooring(w,id));
   return goals.reduce((a,b)=>hexDistance(s.at,a)<=hexDistance(s.at,b)?a:b);
 }

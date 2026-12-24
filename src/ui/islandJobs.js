@@ -4,8 +4,13 @@ import { SEAS, inText, portName } from '../data/archipelago.js';
 import { sworn } from '../data/banners.js';
 import { cleared, landPath } from '../world/seaChart.js';
 import { islandTask, routeRequirement } from '../systems/islandJourneys.js';
+import { sentriesToGo } from '../systems/firstChain.js';
 import { moored } from '../systems/fleet.js';
 import { lanternNotes, nellAboard } from '../data/wanderers.js';
+
+// A route that makes you beat a sentry leaves none that has to be bypassed.
+const bypassed=(s,q,job)=>!sworn(s) && sentriesToGo(s,q.ruin) && !s.sites.includes(q.ruin+'.'+job.pass)
+  && !job.route.some(r=>r.test==='guard' && !s.sites.includes(q.ruin+'.'+r.at));
 
 // The glass catches a little of the player's light. The wick stays dark.
 const lantern=(lit=false)=>`<svg class="cold-lantern" viewBox="0 0 64 92" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round">
@@ -38,7 +43,7 @@ function offer(game,q,choice) {
   const {world:w,ship:s}=game;
   const job=q[choice];
   const costs=job.route.map(r=>routeRequirement(game,q,r)).filter(r=>r.cost);
-  const bypass=!sworn(s) && !s.sites.includes(q.ruin+'.'+job.pass);
+  const bypass=bypassed(s,q,job);
   return `<button class="isle-promise" data-order="quest.${choice}">
     <small>${choice==='land'?'Landing party':'Ship'} · ${job.favour}</small>
     <strong>${job.title}</strong><span>${job.perk}.</span>
@@ -79,9 +84,9 @@ export function islandJob(game) {
     } else body=`<p>${job.title} · Done. Find the ${q.relic} to earn ${job.favour}.</p>${go(q.deep)}`;
     if(!cleared(s,q.ruin) && (!job || stop)) {
       if(sworn(s)) body+='<small>Oath active · Fight both sentries.</small>';
-      else if(job && !s.sites.includes(q.ruin+'.'+job.pass)) {
+      else if(job && bypassed(s,q,job)) {
         body+=`<small>Bypass ${stopName(w,q,job.pass)} by finishing this route.</small>`;
-      } else if(!job && nearby) body+='<small>Bypassing a fight gives up its loot and healing.</small>';
+      } else if(!job && nearby && sentriesToGo(s)) body+='<small>Bypassing a fight gives up its loot and healing.</small>';
     }
   } else if(!ruin) {
     if(!reward) body=haul?`<p>Recovered the ${q.relic}.</p>${go(q.ruin)}`:
@@ -90,7 +95,7 @@ export function islandJob(game) {
       body+=`<p>${haul?'Hidden finds · '+countFinds(haul)+'/2':'Hidden inside · '+cacheSilver(q)+' silver and 2 pearls'}.</p>
         ${nearby?`<button data-order="quest.enter">${haul?'Revisit':'Enter'} ${inText(q.dungeon)}</button>`:walk()}`;
     }
-    if(!cleared(s,q.deep)) body+=`<small>${sworn(s)?'Oath active · Fight both sentries.':'The relic bypasses sentry 1. Bring out both caches in one trip to bypass sentry 2 as well.'}</small>`;
+    if(!cleared(s,q.deep) && (sworn(s) || sentriesToGo(s,q.deep) && !haul)) body+=`<small>${sworn(s)?'Oath active · Fight both sentries.':'Bring out the relic to bypass sentry 1. The last guard will then fight.'}</small>`;
   }
   return `<section class="isle-job" style="--tint:${SEAS[q.region].colour}">
     <small>${ruin?'Ruin':'Dungeon'} · ${place.name}${reward?' · Fulfilled':''}</small>
