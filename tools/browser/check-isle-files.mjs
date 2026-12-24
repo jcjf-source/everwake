@@ -1,5 +1,5 @@
 /** Lantern Isle in 3D from the built playtest (tools/stage-site.mjs), on a server that can be slow, broken or newer than
- * the page: nothing of it is asked for before the dock, the ordinary dock stands while its model is on its way, lost, cut
+ * the page: it is fetched ahead on the quay and only there, a cast-off stops that, the ordinary dock stands while its model is on its way, lost, cut
  * short or gone in an update, and ten rounds from the map to the dock, the hulls and a sea battle leave no WebGL context
  * or canvas behind. Needs esbuild (npm ci --ignore-scripts).
  *   node tools/browser/check-isle-files.mjs [folder for screenshots]      ROUNDS=2 for a shorter look */
@@ -38,12 +38,18 @@ function captain(more={},cast=false) {
 
 const site=mkdtempSync(join(tmpdir(),'everwake-isle-'));
 await stage(site);
-const asked=[],waiting=[];
+const asked=[],waiting=[],stopped=[];
 let rule=null; // ({ on: RegExp, do: 'hold' | 'gone' | 'cut' | 'half' })
 function answer(req,res) {
   const path=req.url.split('?')[0],now=rule?.on.test(path)?rule.do:'';
   asked.push(path);
-  if(now==='hold') { waiting.push(()=>answer(req,res));return; }
+  if(now==='hold') {
+    const go=()=>answer(req,res);
+    waiting.push(go);
+    // (Given up by the page while it waited.)
+    res.once('close',()=>{ if(waiting.includes(go)) stopped.push(path); });
+    return;
+  }
   let file=resolveRequestPath(site,path==='/'?'/'+PLAYTEST_PAGE:path);
   try { if(now==='gone' || !statSync(file).isFile()) file=null; } catch { file=null; }
   if(!file) { res.writeHead(404,{'Content-Type':'text/html'}).end('<h1>File not found</h1>');return; }
@@ -145,6 +151,33 @@ try {
   assert.deepEqual(art(),[],'nothing of the island is fetched away from it');
   console.log('ok at sea nothing is fetched');
 
+  // On the quay it is fetched ahead, once, with no press and no canvas for it.
+  await load(captain());
+  assert.ok(await s.until(()=>art().length>=2,20000),'fetched on the quay: '+art());
+  await s.wait(1500);
+  assert.deepEqual(art().sort(),['horizon.webp','isle.glb.gz']);
+  await open();
+  await wait(isle,'the island');
+  assert.equal(art().filter(f=>f==='isle.glb.gz').length,1,'the dock uses what was fetched');
+  clean('fetched ahead');
+  console.log('ok fetched ahead on the quay');
+
+  // Still on its way when the ship casts off: it is given up, and not asked for at sea.
+  rule={on:/harbour\/isle-/,do:'hold'};
+  await load(captain());
+  assert.ok(await s.until(()=>waiting.length,20000),'it has been asked for');
+  assert.deepEqual(stopped,[]);
+  await tap('.hud-button--cast');
+  await wait("!!document.querySelector('#app[data-at-sea]')");
+  assert.ok(await s.until(()=>stopped.length,10000),'given up at cast-off');
+  const then=art().length;
+  await s.wait(2000);
+  assert.equal(art().length,then,'not asked for at sea');
+  release();
+  await s.wait(500);
+  clean('cast off');
+  console.log('ok a cast-off stops it');
+
   // The model on its way: the places are there and the ship is in the picture. It comes, and nothing moves.
   rule={on:/harbour\/isle-/,do:'hold'};
   await load(captain());
@@ -194,8 +227,14 @@ try {
     rule={on:/harbour\/isle-/,do:how==='offline'?'hold':how};
     await load(captain());
     if(how==='offline') { waiting.length=0;await s.send('Network.enable');await offline(true); }
+    // The early fetch has failed or hangs already. The open dock asks once more, or takes over the one that hangs.
+    const tries=()=>art().filter(f=>f==='isle.glb.gz').length;
+    assert.ok(await s.until(tries,20000),why+': fetched ahead');
+    await s.wait(500);
+    const early=tries();
     await open();
     await ordinary(why);
+    if(how!=='offline') assert.equal(tries(),early+1,why+': the dock asks once more');
     await shot(how);
     await shut();
     if(how==='offline') await offline(false);
