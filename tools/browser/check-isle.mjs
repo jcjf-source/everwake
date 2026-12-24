@@ -11,6 +11,8 @@ const game=startAtHarbour('everwake'),turns=createTurnSystem();
 for(const id of ['commission','bells.join']) assert.ok(turns.perform(game,{type:'fleet',id}).ok,id);
 // A later tide has no chain gates. The outposts pay for the cottages.
 Object.assign(game.ship,{season:1,priorPorts:20});
+// Its first tide has been paid for, so no news of it stands in the way.
+game.progress.reach={chains:6,leviathan:true};
 for(const l of game.world.landmarks) game.memory.observe(l.at,8);
 const stages=[
   ['ruin',null,/Ruined lighthouse[^]*Abandoned cottages|Abandoned cottages[^]*Ruined lighthouse/],

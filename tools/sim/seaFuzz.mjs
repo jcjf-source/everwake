@@ -141,7 +141,7 @@ export function voyage(game,{steps=400,seed='sea',fork=3,roam=false,rules=false}
     if(!best) best=plot(state,{slots:[null,null,null,null],keep:null},rig);
     const {next}=best,hull=s.hull,foe=b.hp,kills=s.kills,losses=s.losses;
     if(hull+best.heal-best.taken!==next.hp && next.hp) fail('Take and repair do not add up');
-    if(foe-best.dealt+best.growth!==next.foe) fail('Deal does not add up');
+    if(foe-best.dealt+best.growth+best.regrown!==next.foe) fail('Deal does not add up');
     order('play',{slots:best.order.slots.map(c=>c?.ship??c?.card??null),keep:best.order.keep});
     if(next.outcome==='lost') {
       if(s.battle || s.losses!==losses+1 || s.shore!=='harbour') fail('Sank on the forecast, not at sea');
