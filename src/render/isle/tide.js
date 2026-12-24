@@ -31,7 +31,8 @@ const vertex=`
 const fragment=`
   uniform float time,yaw,eclipse,horizon;
   uniform vec4 stacks[3],boat;
-  uniform vec2 hullSize,cabin;
+  uniform vec4 hull;
+  uniform vec2 cabin;
   uniform sampler2D waves,foam,reflection;
   uniform vec3 dock;
   varying vec3 world;
@@ -53,9 +54,10 @@ const fragment=`
     }
     vec2 wake=p-boat.xy;
     wake=mat2(cos(boat.z),sin(boat.z),-sin(boat.z),cos(boat.z))*wake;
-    float hull=edgeOf(wake,hullSize);
+    vec2 lap=wake-hull.xy;
+    float flank=edgeOf(lap,hull.zw);
     // Water torn open astern while she still has way on.
-    vec2 astern=vec2(-wake.x-hullSize.x*.5,abs(wake.y)-hullSize.y*(.62+.21*(-wake.x)));
+    vec2 astern=vec2(-lap.x-hull.z*.5,abs(lap.y)-hull.w*(.62-.21*lap.x));
     float trail=boat.w*smoothstep(0.,.8,astern.x)*(1.-smoothstep(2.,5.6,astern.x))*(1.-smoothstep(-.06,.27,astern.y));
     vec4 swell=seaWaves(waves,p,.13,10.,.494,.105,time);
     swell+=seaWaves(waves,p,-.93,4.39,.31,.071,time);
@@ -91,13 +93,13 @@ const fragment=`
     vec4 lace=texture2D(foam,p*.291+vec2(.025,-.079)*time+.071*slope);
     float broken=.241*sin(edge*8.-time*2.+slope.x*4.);
     float fringe=(1.-smoothstep(.07,.99,edge+.136*swell.z))*(.821+broken);
-    float white=max((1.-smoothstep(.018,.32,hull))*.655,fringe);
+    float white=max((1.-smoothstep(.018,.32,flank))*.655,fringe);
     white=max(white,smoothstep(.157,.295,world.y+.052*swell.z)*.67);
     vec3 crest=mix(vec3(.649,.791,.795),vec3(.98,.723,.594),red);
     c=mix(c,crest,seaFoam(lace,white)*.865);
     c=mix(c,crest,trail*(.25+.6*lace.r));
     float distanceFade=smoothstep(horizon-.027,horizon+.296,away);
-    float shore=1.-smoothstep(1.1,4.14,min(edge,hull));
+    float shore=1.-smoothstep(1.1,4.14,min(edge,flank));
     // Feather into the far, painted water. Leave no hard tile boundary
     // when looking across the quay from very low down.
     float extent=1.-smoothstep(20.,26.,max(abs(p.x),abs(p.y)));
@@ -113,7 +115,7 @@ export function makeTide(time, quality) {
     reflected: { value: new THREE.Matrix4() }, reflection: { value: mirror.texture },
     eclipse: { value: .12 }, horizon: { value: .39 }, yaw: { value: 0 },
     stacks: { value: rocks.map(([x, z, , w, d]) => new THREE.Vector4(x, z, w + .233, d + .211)) },
-    boat: { value: new THREE.Vector4() }, hullSize: { value: new THREE.Vector2(1.563, .52) }, cabin: { value: new THREE.Vector2(-.69, .04) },
+    boat: { value: new THREE.Vector4() }, hull: { value: new THREE.Vector4(0, 0, 1.5, .5) }, cabin: { value: new THREE.Vector2() },
     dock: { value: new THREE.Vector3(jetty[0] - .34, jetty[1], jetty[2]) },
   };
   const water = new THREE.Mesh(new THREE.PlaneGeometry(54, 54, fine.cuts, fine.cuts).rotateX(-Math.PI / 2),
@@ -124,14 +126,9 @@ export function makeTide(time, quality) {
   return {
     water,
     /** Fit the foam and the light on the water to the ship now lying there. */
-    float({ object, lantern }) {
-      const size = new THREE.Box3();
-      object.updateMatrixWorld();
-      object.traverse((o) => { if (o.isMesh && o.visible) { o.geometry.boundingBox ?? o.geometry.computeBoundingBox(); size.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld).applyMatrix4(object.matrixWorld.clone().invert())); } });
-      // (The bowsprit and the yards reach well past the planks at the waterline.)
-      const long = object.userData.waterline ?? [(size.max.x - size.min.x) * .37, (size.max.z - size.min.z) * .39];
-      uniforms.hullSize.value.set(...long);
-      uniforms.cabin.value.set(lantern?.[0] ?? -.69, lantern?.[2] ?? .04);
+    float({ foot, lantern }) {
+      uniforms.hull.value.set(...foot.at, ...foot.half);
+      uniforms.cabin.value.set(...(lantern ? [lantern[0], lantern[2]] : foot.at));
     },
     /** Move the foam with her. `way` is how fast she still goes, 0 to 1. */
     follow(object, way) { uniforms.boat.value.set(object.position.x, object.position.z, object.rotation.y, way); },

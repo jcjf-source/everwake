@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { makeFire } from '../cairn/fire.js';
-import { sites, hearth, jetty, banner, lensHeight, offset } from './plan.js';
+import { sites, hearth, jetty, banner, lanterns as racks, lensHeight, offset } from './plan.js';
 
 const { sin, cos } = Math;
 const vec = (p) => new THREE.Vector3(...p);
@@ -188,14 +188,12 @@ export function makeLights(u) {
   const motes = Array.from({ length: 38 }, (_, i) => sprite(i % 3 ? 0xffae41 : 0xffda71));
   const stacks = [vec(at('forge', .513, 2.965, -.316)), vec(at('refuge', .873, 2.49, -.397))];
   const smoke = Array.from({ length: 22 }, () => sprite(0x8e8582, false));
-  // The dark lanterns by the cottages catch the beam as it goes by.
-  const glints = Array.from({ length: 3 }, (_, i) => {
+  // The keepers' lanterns up the great stair. Dark, their glass catches the beam as it goes by.
+  const glints = racks.map((p) => {
     const s = sprite(0xf5dfb4);
-    s.scale.setScalar(.527);
-    s.position.fromArray(at('refuge', -1.1 + .369 * i, .742, 1.708));
-    return s;
+    s.position.fromArray(p);
+    return { s, towards: Math.atan2(p[0] - lens.x, p[2] - lens.z) };
   });
-  const ray = vec(at('refuge', -.73, .742, 1.699)).sub(lens), towards = Math.atan2(ray.x, ray.z);
   u.lanternAt.value.fromArray(offset(hearth, .87, .23, .4));
 
   let levels = {}, lamp = false, lanterns = false, fresh = null, ship = null;
@@ -247,9 +245,11 @@ export function makeLights(u) {
       core.scale.setScalar(2.16 * (1 + .35 * power));
       spill.material.opacity = .613 * (.912 + flash) * wake * (1 + .3 * power);
       core.material.opacity = .736 * (.912 + flash) * wake * (1 + .3 * power);
-      glints.forEach((s, i) => {
+      glints.forEach(({ s, towards }, i) => {
         // (Alight, they need no beam.)
-        s.material.opacity = lanterns ? .4 * flicker : burning ? .826 * Math.max(0, cos(angle - towards - .094 * (i - 1))) ** 181 : 0;
+        const flash = burning ? Math.max(0, cos(angle - towards)) ** 120 : 0;
+        s.material.opacity = lanterns ? .42 + .04 * sin(t * 7 + i * 2.4) : .826 * flash;
+        s.scale.setScalar(lanterns ? .95 : .527);
         s.visible = s.material.opacity > .004;
       });
       mast.visible = !!ship?.lantern;
