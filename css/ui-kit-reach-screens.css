@@ -134,8 +134,10 @@
 /* Under way, a light coming into hail must not move Stop from under the finger (a miss there steers the ship). */
 #app[data-at-sea] #context-actions:has(.hud-button--stop-sail) .hud-button--signal { order: -1; }
 @media (min-width: 601px) {
-  #app[data-at-sea] #context-actions:has(.hud-button--stop-sail) { width: min(40.5rem, 100%); justify-content: flex-start; }
-  #app[data-at-sea] #context-actions:has(.hud-button--stop-sail) .hud-button--signal { order: 0; }
+  #app[data-at-sea] #context-actions:has(.hud-button--stop-sail) { width: min(36rem, 100%); flex-wrap: nowrap; justify-content: flex-start; }
+  #app[data-at-sea] #context-actions:has(.hud-button--stop-sail) .hud-button--signal { order: 0; min-width: 0; }
+  #app[data-at-sea] #context-actions:has(.hud-button--stop-sail) .hud-button--signal .hud-button__where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #app[data-at-sea] #context-actions:has(.hud-button--stop-sail) .hud-button:not(.hud-button--signal) { flex: none; }
 }
 
 #app[data-at-sea] #reach-watch { padding: 0 0.35rem; color: var(--reach-beacon-300); background: transparent; }
