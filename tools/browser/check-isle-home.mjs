@@ -156,6 +156,19 @@ try {
     await s.wait(900);
     await s.ev("document.querySelector('[data-close]').click()");
     await s.wait(500);
+    // Nothing of a closed dock stays behind: its page alone is over two hundred nodes.
+    if(name==='1280x800') {
+      const nodes=[];
+      for(let i=0;i<4;i++) {
+        await open();
+        await wait("document.querySelector('#voyage').hasAttribute('data-isle')",'the island is drawn');
+        await s.ev("document.querySelector('#voyage [data-close]').click()");
+        await s.wait(500);
+        await s.send('HeapProfiler.collectGarbage');
+        nodes.push((await s.send('Memory.getDOMCounters')).result.nodes);
+      }
+      assert.ok(nodes[3]-nodes[1]<150,'closed docks are let go: '+nodes+' nodes');
+    }
     await island();
     }
     if(part==='places') { console.log('ok',name,part);continue; }

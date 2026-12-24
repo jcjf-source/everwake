@@ -90,7 +90,7 @@ export const dressed=({look,worn})=>({...wornGear(Object.entries(worn ?? {}).fil
 let lastTrip;
 /** The picture itself. `go(page)` opens a page for a tap on the island,
  * `turn()` draws the dialog again once the picture comes or goes. */
-export function isleHome(dialog,{ship:s,quality,wanderer,ambience,sfx,showAll,go,turn}) {
+export function isleHome(dialog,{ship:s,quality,wanderer,ambience,sfx,showAll,go,turn,make=makeIsle}) {
   const scene=dialog.querySelector('.sea-scene');
   scene.insertAdjacentHTML('beforeend',`<div class="isle-view"><div class="isle-horizon"></div>
     <canvas class="isle-model" aria-hidden="true"></canvas><div class="isle-tip" hidden></div>
@@ -110,7 +110,7 @@ export function isleHome(dialog,{ship:s,quality,wanderer,ambience,sfx,showAll,go
     (same ?? get('.fleet-menu nav [aria-current]'))?.focus({preventScroll:true});
   },0);
   const reset=get('.isle-reset');
-  const sight=makeIsle({
+  const sight=make({
     canvas:get('.isle-model'),horizon:get('.isle-horizon'),host:dialog,tip:get('.isle-tip'),reset,quality,
     activate(at) {
       if(!at) {
