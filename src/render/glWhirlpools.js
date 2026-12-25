@@ -8,6 +8,7 @@ import { lin } from './glKit.js';
 import { COAST_WATER } from './coastStyle.js';
 import { reachSheen, reachSwell } from './reachTide.js';
 import { SLOPE_RANGE, seaWaves } from './seaDetail.js';
+import { beastUnder } from './leviathanWater.js';
 import { PILLARS } from '../data/anchors.js';
 import { footOf } from './glAbyss.js';
 import { ABYSS, POOLS, REEL, RIM, RUSH, SLOW, STILL, poolShape, poolStream } from './whirlpool.js';
@@ -53,9 +54,10 @@ varying vec4 vPool;
 ${poolShape}
 ${poolStream}
 ${seaWaves}
+${beastUnder}
 const float TAU=6.2831853;
 const float REEL=${REEL.toFixed(2)};
-struct Light { vec3 directDiffuse; vec3 indirectDiffuse; };
+struct Light { vec3 directDiffuse; vec3 indirectDiffuse; vec3 directSpecular; vec3 indirectSpecular; };
 
 void main() {
   bool abyss=vPool.y>1.5;
@@ -141,12 +143,17 @@ void main() {
     c*=.49+.51*smoothstep(.42,1.32,keel);
     thick=max(thick,(1.-smoothstep(.02,.16,abs(keel-.72)))*(.22+.5*fine.r));
   }
+  vec4 beast=beastUnder(vWp.xz,s*.15,fine,uWaterTime);
+  c+=vec3(.030,.105,.108)*beastGlow(vWp.xz)*(1.-beast.x);
+  c*=1.-.94*beast.x;
+  thick=max(thick,beast.z);
   c=mix(c,vec3(.72,.78,.75)*(.45+.55*dark),thick);
 
   // (The names the sea's own light goes by: its ripples, its waves and its swell.)
   vec4 tideWaves=vec4(s*.15,rip.z*2.-1.,.02), wv=vec4(0.,0.,1.7*rip.z-.55,0.), sw=vec4(0.);
   float sDry=0., sGloss=0.;
   Light reflectedLight;
+  reflectedLight.directSpecular=reflectedLight.indirectSpecular=vec3(0.);
   vec3 totalEmissiveRadiance=vec3(0.);
   float shade=mix(.24,1.,dark);
   reflectedLight.directDiffuse=c*(sunLit*max(0.,dot(wN,uSunDir))+coldLit*max(0.,dot(wN,coldDir)))*shade;
@@ -158,6 +165,7 @@ void main() {
   vec3 toSun=normalize(look+uSunDir), toCold=normalize(look+coldDir);
   float wet=(1.-thick)*inside*mix(.10,1.,dark)*(.12+1.5*rip.z*rip.z);
   lit+=(sunLit*min(1.2,seaGlint(wN,toSun,.05)*.05)*.30+coldLit*min(1.2,seaGlint(wN,toCold,.05)*.05)*.42)*wet;
+  lit+=beastTint()*beast.w*.16;
   lit*=shadow*smoothstep(.02,.62,r);
 
   if(abyss) {
@@ -216,7 +224,7 @@ export function createGlWhirlpools(scene,U) {
     geo.setAttribute('mood',moods=own(2));
     const [sun,cold]=scene.children.filter(o=>o.isDirectionalLight), hemi=scene.children.find(o=>o.isHemisphereLight);
     const lights=Object.fromEntries(['sunLit','skyLit','groundLit','coldLit','coldDir'].map(k=>[k,{value:new T.Vector3()}]));
-    const shared=Object.fromEntries(['uPools','uTideWaves','uTideFoam','uWaterTime','uStorm','uWaterQ','uKeel','uHull','uTide','uPx','uSunDir','uWarm','uBg'].map(k=>[k,U[k]]));
+    const shared=Object.fromEntries(['uPools','uBeast','uWash','uTideWaves','uTideFoam','uWaterTime','uStorm','uWaterQ','uKeel','uHull','uTide','uPx','uSunDir','uWarm','uBg'].map(k=>[k,U[k]]));
     const {open,deep}=COAST_WATER;
     mesh=new T.Mesh(geo,new T.ShaderMaterial({vertexShader,fragmentShader,transparent:true,
       extensions:{derivatives:true},

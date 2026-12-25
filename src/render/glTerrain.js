@@ -57,6 +57,7 @@ import { terrainHeight, UNKNOWN_HEIGHT, isWaterTerrain, TILT_SQUASH } from './ti
 import { COAST_GROUND, COAST_WATER, cragColour, shoreStyle } from './coastStyle.js';
 import { lightTide, reachDepth, reachSheen, reachSwell, reachLift, reachRipple, reachFoam } from './reachTide.js';
 import { POOLS, poolShape } from './whirlpool.js';
+import { beastUnder } from './leviathanWater.js';
 import { foamTile, waveTile, seaWaves } from './seaDetail.js';
 import { landLift, landDepth, landShallows } from './landWater.js';
 import { shoreOf, strandAt, strandBeat, strandEdge, strandWash, strandSlope, strandCliff } from './strand.js';
@@ -824,6 +825,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     uTide: { value: new THREE.Vector4(0,0,0,0) },
     uFine: { value: 0 }, // whether the water has the sea's waves and foam (seaDetail.js): 0 under a roof, 1 in the Reach, 2 on the land above the stair (landWater.js)
     uPools: { value: Array.from({ length: POOLS }, () => new THREE.Vector4()) }, // the Reach's whirlpools in view (whirlpool.js): none anywhere else
+    uBeast: { value: new THREE.Vector4() }, uWash: { value: new THREE.Vector2() }, // the Leviathan under the Reach (leviathanWater.js)
     uTideWaves: { value: null },
     uTideFoam: { value: null },
     uStrand: { value: 0 }, // whether this land has beaches (strand.js): all of it out of doors
@@ -1054,7 +1056,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   uniform sampler2D uTideWaves; uniform sampler2D uTideFoam; uniform float uWake; uniform float uStrand; uniform float uFine;
   uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uShallowStorm; uniform vec3 uDeepStorm; uniform vec3 uAbyss; uniform vec3 uAbyssStorm;
   varying float vShoreD; varying float vDepth; varying vec2 vShoreDir; varying float vSea;
-  varying vec3 vNear; varying vec3 vFar; varying vec3 vStill; varying vec3 vLights; varying vec4 vStrand;\n${PLACE_DECL}\n${NOISE}\n${strandBeat}\n${STREWN}\n${seaWaves}
+  varying vec3 vNear; varying vec3 vFar; varying vec3 vStill; varying vec3 vLights; varying vec4 vStrand;\n${PLACE_DECL}\n${NOISE}\n${strandBeat}\n${STREWN}\n${seaWaves}\n${beastUnder}
   // The gap between the nearest two of a field of drifting points: small along the cells' edges.
   float cellEdge(vec2 p, float t){
     vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
@@ -1145,7 +1147,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     fColor: `vec2 wP = vWp.xz;
     vec4 wv = waves(wP, uWaterTime, uStorm);
     float wCrest = wv.w;
-    float wFoam = 0.0;
+    float wFoam = 0.0; vec4 beast = vec4(0.0);
     vec4 tideWaves = vec4(0.0);
     float wIce = 0.0; float wMatte = 0.0;
     float wRough = uWaterQ > 0.5 ? gust(wP, uWaterTime) : 0.5;

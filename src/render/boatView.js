@@ -15,7 +15,9 @@ import { createGlAbyss } from './glAbyss.js';
 import { createIsleBeam } from './isleBeam.js';
 import { createGlWhirlpools } from './glWhirlpools.js';
 import { hollowAt, poolAt, rideOn } from './whirlpool.js';
-import { oceanWeather } from './oceanWeather.js';
+import { createLeviathanWater } from './leviathanWater.js';
+import { heading, oceanWeather } from './oceanWeather.js';
+import { washOf } from '../world/seaLife.js';
 import { drawWater, drawRisks } from './oceanMarks.js';
 import { distress } from './paintedOcean.js';
 
@@ -73,7 +75,7 @@ function seaMist() {
 
 // What only the campaign adds to the lit map: the abyss, the harbour's beam and the whirlpools.
 function ocean(scene,uniforms) {
-  const layers=[createGlAbyss(scene,uniforms),createIsleBeam(scene,uniforms),createGlWhirlpools(scene,uniforms)];
+  const layers=[createGlAbyss(scene,uniforms),createIsleBeam(scene,uniforms),createLeviathanWater(scene,uniforms),createGlWhirlpools(scene,uniforms)];
   return frame=>{ for(const fill of layers) fill(frame); };
 }
 
@@ -84,6 +86,7 @@ export function createBoatView() {
   let lights=[];
   let weather,marked;
   let pools=[];
+  let beast=null;
   let haze;
   const horizon=()=>haze??=seaMist();
   const wake=createBoatWake();
@@ -92,11 +95,15 @@ export function createBoatView() {
     weather=oceanWeather(game);
     pools=(weather?.pools??[]).map(p=>({...p,...poolAt(p.at)}));
     // Round a whirlpool the water itself shows how it runs, so the arrows there go without their dashes.
-    marked=weather && {...weather,pools:[],arrows:weather.arrows.map(a=>a.eye?{...a,plain:true}:a)};
+    const shadow=weather?.shadow;
+    beast=shadow && hexDistance(shadow.at,game.ship.at)<=36
+      ? {...poolAt(shadow.at),turn:heading(shadow),wash:washOf(game.ship),quiet:game.ship.quiet} : null;
+    marked=weather && {...weather,pools:[],shadow:null,arrows:weather.arrows.map(a=>a.eye?{...a,plain:true}:a)};
     lights=beacons(game.world,game.ship).filter(b=>game.memory.isKnown(b.land));
   }
   function models(frame) {
     frame.pools=pools;
+    frame.beast=beast;
     frame.lifts=placeSightings(frame,marks,seaProjection(frame.view));
     // Whatever floats goes down into a whirlpool with the water, and leans with it.
     for(const f of frame.figures) if(f.boat) {
@@ -189,7 +196,7 @@ export function createBoatView() {
           clip.ellipse(craft.x,craft.y-size*.52,size*.79,size*1.18,0,0,tau);
           ctx.clip(clip,'evenodd');
         }
-        // (And its whirlpools: glWhirlpools.js.)
+        // (And its whirlpools and the Leviathan: glWhirlpools.js, leviathanWater.js.)
         drawWater(ctx,pos,gl?marked:weather,s,size,motion?now/1000:0,
           (p,m)=>p.x>=-m && p.y>=-m && p.x<=width+m && p.y<=height+m);
         ctx.restore();

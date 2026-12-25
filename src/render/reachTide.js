@@ -1,3 +1,5 @@
+import { beastLift } from './leviathanWater.js';
+
 /** The light below the stair. uTide holds the Reach flag, number of
  * released chains, campaign completion and the distant light pulse.
  * All animation is cosmetic. Neither time nor the camera moves the ship. */
@@ -27,11 +29,11 @@ export function lightTide({sun,hemi,fillLight,U},storm,wake,day,time) {
 
 // The outer trains lift the actual mesh. Shared sample positions prevent
 // seams between water cells. Ease back to the boat's wake.
-export const reachSwell = `
+export const reachSwell = `${beastLift}
 float reachSwell(vec2 p, float t, float storm, vec2 keel) {
   float longWave=sin(dot(p,vec2(.47,.34))-t*.85)*.102;
   float crossing=sin(dot(p,vec2(-.185,.79))-t*1.05+.7)*.077;
-  return (longWave+crossing)*smoothstep(.8,2.6,distance(p,keel))*(1.+storm*.48);
+  return (longWave+crossing)*smoothstep(.8,2.6,distance(p,keel))*(1.+storm*.48)+beastLift(p)*smoothstep(.8,2.6,distance(p,keel));
 }
 `;
 // Ease back to the quays too. A whirlpool draws the sea down (whirlpool.js).
@@ -51,6 +53,7 @@ export const reachRipple = `
     float blow = (.62+.6*wRough)*(1.+.45*uStorm)*max(uTide.x,.34+.66*wSea);
     grad = (wv.xy*.030+sw.xy*.20) + tideWaves.xy*blow;
     wCrest = clamp(.36+.30*tideWaves.z+.25*sw.z,0.,1.);
+    if (uTide.x > .5) grad += beastSlope(wP,uWaterTime)*(1.-beast.x);
     tideBreak = wFoam;
   }`;
 
@@ -69,6 +72,13 @@ export const reachFoam = `
     float cover = (.62+.38*uStorm)*smoothstep(.62-.25*uStorm,1.25,breaking)*wSea;
     cover = max(cover,.30*smoothstep(.30,1.0,breaking)*wSea);
     wFoam = max(seaFoam(lace,cover)*.9,clamp(line,0.,1.)*(.35+.65*lace.r));
+    if (uTide.x > .5) {
+      beast = beastUnder(wP,tideWaves.xy,lace,uWaterTime);
+      // The water it stirs is paler round it, so the shape reads on a dark sea.
+      c += vec3(.030,.105,.108)*beastGlow(wP)*(1.-beast.x);
+      c *= 1.-.94*beast.x;
+      wFoam = max(wFoam*(1.-.45*beast.x),beast.z);
+    }
   }`;
 
 // The Reach keeps its own gradient at the drop-off. Ash-red over the
@@ -123,4 +133,12 @@ export const reachSheen = `
     reflectedLight.directDiffuse*=vec3(1.-.34*eastern*(1.-sDry),1.,1.);
     reflectedLight.indirectDiffuse*=vec3(1.-.26*eastern*(1.-sDry),1.,1.);
     totalEmissiveRadiance += ((copper+lightning)*glitter+red*rim)*(1.-wFoam)*(1.-sDry*(1.-.3*sGloss));
+    float under = 1.-.80*beast.x*(1.-wFoam);
+    reflectedLight.directDiffuse *= under;
+    reflectedLight.indirectDiffuse *= under;
+    reflectedLight.directSpecular *= under;
+    reflectedLight.indirectSpecular *= under;
+    totalEmissiveRadiance *= under;
+    // The Leviathan's lights, and the edge of its wash: warm, or cool to a ship it cannot hear.
+    totalEmissiveRadiance += (vec3(.10,.95,.82)*beast.y+beastTint()*beast.w*.30)*(1.-sDry);
   }`;

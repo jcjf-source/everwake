@@ -11,6 +11,7 @@ import { BASE_HEX_SIZE } from './camera.js';
 import { createRng } from '../core/rng.js';
 import { NOISE } from './glKit.js';
 import { sprayGeometry, sprayMaterial } from './rockyShore.js';
+import { beastUnder } from './leviathanWater.js';
 import { ABYSS, SLOW, hollow, poolShape, poolStream, wholeTurn } from './whirlpool.js';
 
 const project=`
@@ -30,7 +31,7 @@ uniform float uStorm;
 varying vec2 chart;
 `;
 
-const unseen=air+poolStream+`
+const unseen=air+poolStream+beastUnder+`
 void main(){
   vec2 uv=gl_FragCoord.xy/uPx;
   float t=uWaterTime;
@@ -67,6 +68,10 @@ void main(){
   fog+=vec3(.18,.011,.007)*fire+vec3(.045,.069,.135)*ice;
   fog+=.058*(a.b-.5)+.04*wobble;
   col=mix(col,fog,(.27+.53*gust)*(1.-.86*drawn));
+  // The Leviathan passes under what is not charted too, and is felt there as far.
+  vec4 beast=beastUnder(p,slope*.5,vec4(b.b,c.b,a.b,1.),t);
+  col*=1.-.72*beast.x;
+  col+=vec3(.05,.42,.37)*beast.y+beastTint()*beast.w*.34+vec3(.16,.12,.17)*beast.z;
   col*=1.-.19*uStorm;
   col=mix(col,col*vec3(.78,1.22,1.21)+vec3(.0,.072,.076)+vec3(.065,.126,.04)*fire,uTide.z);
   gl_FragColor=vec4(col,1.);
@@ -313,7 +318,7 @@ export function createGlAbyss(scene,U) {
   U.uTideWaves.value||=waveTile();
   U.uTideFoam.value||=foamTile(); // (the harbour's beaches may have it already)
   const uniforms={wind:{value:windTexture()},uWaterTime:U.uWaterTime,
-    uTide:U.uTide,uPx:U.uPx,uStorm:U.uStorm};
+    uTide:U.uTide,uPx:U.uPx,uStorm:U.uStorm,uBeast:U.uBeast,uWash:U.uWash};
   const fog=surface(uniforms,unseen,1100,-.41);
   fog.frustumCulled=false;
   scene.add(fog);
