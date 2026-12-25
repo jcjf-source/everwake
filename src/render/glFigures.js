@@ -208,7 +208,7 @@ export function createFigures(scene, uniforms, warden = null, { cpuPoses = false
           vec2 slope=(d0*.051*cos(a)+d1*.043*cos(b))*wave;
           float roll=dot(slope,side)*1.33+.035*sin(uTime*1.8)*wave+aIdle.y;
           transformed.yz=legTurn(transformed.yz,-roll);
-          transformed.xy=legTurn(transformed.xy,dot(slope,forward));
+          transformed.xy=legTurn(transformed.xy,dot(slope,forward)+aIdle.z);
           transformed.y+=(.037*sin(a)+.024*sin(b))*wave;
           transformed.z+=smoothstep(.65,2.,position.y)*.039*sin(5.*uTime+position.x*6.)*wave;
         } else if (aIdle.z != 0.0) {
@@ -344,8 +344,8 @@ export function createFigures(scene, uniforms, warden = null, { cpuPoses = false
       // Share the veil's slot so Firefox has room for gl_VertexID on models with morph targets.
       // A negative breath marks a vessel. Reuse the hover channel for list.
       pool.x.aVeil[i * 4 + 1] = f.boat ? -1 : idle.breath;
-      pool.x.aVeil[i * 4 + 2] = f.boat ? (f.damaged ? .19 : 0) : f.bob ? f.bob / k : idle.hover; // (`bob`: carried on something that hovers, in hex sizes)
-      pool.x.aVeil[i * 4 + 3] = idle.spin ?? 0;
+      pool.x.aVeil[i * 4 + 2] = f.boat ? (f.damaged ? .19 : 0) + (f.heel ?? 0) : f.bob ? f.bob / k : idle.hover; // (`bob`: carried on something that hovers, in hex sizes)
+      pool.x.aVeil[i * 4 + 3] = f.boat ? f.pitch ?? 0 : idle.spin ?? 0;
       pool.x.aSwing[i * 4] = f.swing?.fwd ?? 0;
       pool.x.aSwing[i * 4 + 1] = f.swing?.side ?? 0;
       pool.x.aSwing[i * 4 + 2] = f.trail?.back ?? 0;

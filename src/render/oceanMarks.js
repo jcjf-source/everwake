@@ -65,7 +65,7 @@ function spiral(c,xy,{at,spin},time,atlas) {
   c.restore();
 }
 
-function stream(c,xy,{at,u,v},time,atlas) {
+function stream(c,xy,{at,u,v,plain},time,atlas) {
   const size=bed(c,xy,at);
   c.rotate(Math.atan2(v,u));
   const length=atlas?Math.min(.72,7/size):.38;
@@ -77,7 +77,7 @@ function stream(c,xy,{at,u,v},time,atlas) {
     c.moveTo(x-length*.42,-length*.42);c.lineTo(x,0);c.lineTo(x-length*.42,length*.42);
     c.stroke();
   }
-  if(!atlas && size>16) for(let i=0;i<6;i++) {
+  if(!atlas && !plain && size>16) for(let i=0;i<6;i++) {
     const x=((time*.7+i*1.63)%2)-1;
     const y=(i%2?-1:1)*(.21+i*.05);
     c.strokeStyle='rgba(153,244,231,'+(.48*(1-x*x))+')';

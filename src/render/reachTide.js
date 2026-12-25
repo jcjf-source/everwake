@@ -26,18 +26,21 @@ export function lightTide({sun,hemi,fillLight,U},storm,wake,day,time) {
 }
 
 // The outer trains lift the actual mesh. Shared sample positions prevent
-// seams between water cells. Ease back to the boat's wake and the quays.
+// seams between water cells. Ease back to the boat's wake.
+export const reachSwell = `
+float reachSwell(vec2 p, float t, float storm, vec2 keel) {
+  float longWave=sin(dot(p,vec2(.47,.34))-t*.85)*.102;
+  float crossing=sin(dot(p,vec2(-.185,.79))-t*1.05+.7)*.077;
+  return (longWave+crossing)*smoothstep(.8,2.6,distance(p,keel))*(1.+storm*.48);
+}
+`;
+// Ease back to the quays too. A whirlpool draws the sea down (whirlpool.js).
 export const reachLift = `
   if (uTide.x>.5) {
-    vec2 p=position.xz;
-    float t=uWaterTime;
-    float longWave=sin(dot(p,vec2(.47,.34))-t*.85)*.102;
-    float crossing=sin(dot(p,vec2(-.185,.79))-t*1.05+.7)*.077;
-    float rise=(longWave+crossing)*smoothstep(.32,2.26,aShoreD);
-    // Meet the swirling eye under its edge. An ocean crest should never
-    // poke through that surface as more abyss cells are charted.
-    rise*=smoothstep(20.,24.,length(p));
-    transformed.y+=rise*smoothstep(.8,2.6,distance(p,uKeel.xy))*(1.+uStorm*.48);
+    vec2 pull=poolPull(position.xz);
+    transformed.y+=reachSwell(position.xz,uWaterTime,uStorm,uKeel.xy)*smoothstep(.32,2.26,aShoreD)*pull.y;
+    // Its own surface is drawn over this one (glWhirlpools.js), which is cut too coarse to follow the throat and stays well under it.
+    transformed.y-=(pull.x+.3*smoothstep(.45,1.,pull.x))*smoothstep(0.,1.1,aShoreD);
   }`;
 
 // The wind's waves, from the shared tile (seaDetail.js), in place of the lakes' noise: three

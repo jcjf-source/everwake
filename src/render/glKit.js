@@ -13,6 +13,14 @@ export const lin = (v) => {
 };
 export const colour = (r, g, b, k = 1) => new THREE.Color(lin(r * k), lin(g * k), lin(b * k));
 
+/** GLSL: a hash and smooth noise, 0 … 1, for the ground, the water and the spray. */
+export const NOISE = `
+  float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
+  float fbm(vec2 p){ return (vn(p) + 0.5 * vn(p * 2.03 + 7.1) + 0.25 * vn(p * 4.1 + 3.3)) / 1.75; }
+`;
+
 /**
  * The hour's grade, on everything the day lights (glTerrain.js `mood`): `uWarm`, the gold of a low sun; `uMoon`, how far
  * moonlight has taken the colour out of things and left them blue. What is lit close by or gives off light (the lantern's ground, embers, a glowing cap) keeps its own.

@@ -1,18 +1,20 @@
 /** Waterline bearings on the overworld. Routes are smooth ribbons and
  * each contact is picked at the same projected point where it is drawn. */
-import { hexDistance, hexEquals } from '../world/hex.js';
+import { hexDistance, hexEquals, hexesInRange } from '../world/hex.js';
 import { cleared, unlocked } from '../world/seaChart.js';
 import { patrolRange, hunterRange, beacons } from '../world/seaWeather.js';
 import { lightAtSea } from './beaconArt.js';
 import { createNoise2D, fbm } from '../world/noise.js';
 import { BASE_HEX_SIZE } from './camera.js';
-import { project } from './tiltView.js';
+import { project, TILT_SQUASH } from './tiltView.js';
 import { createBoatWake, drawBoatWake, drawSailboat } from './boatWake.js';
 import { drawCourse } from './seaCourse.js';
 import { placeSightings, sightings } from './seaSights.js';
 import { drawEye } from './seaSkyline.js';
 import { createGlAbyss } from './glAbyss.js';
 import { createIsleBeam } from './isleBeam.js';
+import { createGlWhirlpools } from './glWhirlpools.js';
+import { hollowAt, poolAt, rideOn } from './whirlpool.js';
 import { oceanWeather } from './oceanWeather.js';
 import { drawWater, drawRisks } from './oceanMarks.js';
 import { distress } from './paintedOcean.js';
@@ -69,36 +71,68 @@ function seaMist() {
   return image;
 }
 
-// What only the campaign adds to the lit map: the abyss, and the harbour's beam.
+// What only the campaign adds to the lit map: the abyss, the harbour's beam and the whirlpools.
 function ocean(scene,uniforms) {
-  const layers=[createGlAbyss(scene,uniforms),createIsleBeam(scene,uniforms)];
+  const layers=[createGlAbyss(scene,uniforms),createIsleBeam(scene,uniforms),createGlWhirlpools(scene,uniforms)];
   return frame=>{ for(const fill of layers) fill(frame); };
 }
 
 export function createBoatView() {
   let hits=[];
+  let down=null;
   let marks=[];
   let lights=[];
-  let weather;
+  let weather,marked;
+  let pools=[];
   let haze;
   const horizon=()=>haze??=seaMist();
   const wake=createBoatWake();
   function scan(game) {
     marks=sightings(game);
     weather=oceanWeather(game);
+    pools=(weather?.pools??[]).map(p=>({...p,...poolAt(p.at)}));
+    // Round a whirlpool the water itself shows how it runs, so the arrows there go without their dashes.
+    marked=weather && {...weather,pools:[],arrows:weather.arrows.map(a=>a.eye?{...a,plain:true}:a)};
     lights=beacons(game.world,game.ship).filter(b=>game.memory.isKnown(b.land));
   }
-  function models(frame) { frame.lifts=placeSightings(frame,marks,seaProjection(frame.view)); }
+  function models(frame) {
+    frame.pools=pools;
+    frame.lifts=placeSightings(frame,marks,seaProjection(frame.view));
+    // Whatever floats goes down into a whirlpool with the water, and leans with it.
+    for(const f of frame.figures) if(f.boat) {
+      const ride=rideOn(pools,f.x,f.z,f.turn);
+      if(ride) Object.assign(f,ride);
+    }
+  }
   function pick(point) {
-    return hits.find(h=>Math.abs(point.x-h.x)<h.w && Math.abs(point.y-h.y)<h.h)?.at;
+    return hits.find(h=>Math.abs(point.x-h.x)<h.w && Math.abs(point.y-h.y)<h.h)?.at ?? down?.(point);
+  }
+  /** A tap in a whirlpool lands on the water where it is seen, down the slope, and not on the level sea above it. */
+  function pickIn(sunk,pos) {
+    return point=>{
+      for(const p of sunk) {
+        let best=null,least=Infinity;
+        for(const h of hexesInRange(p.at,4)) {
+          const s=pos(h),d=Math.hypot(point.x-s.x,(point.y-s.y)/TILT_SQUASH);
+          if(d<least) {least=d;best=h;}
+        }
+        if(hexDistance(best,p.at)<4) return best;
+      }
+    };
   }
   function draw(ctx,frame,game,route,ui,now,motion,gl) {
     const {boat,view,width,height}=frame;
     const {ship:s,world:w,memory}=game;
     const at=seaProjection(view);
-    const pos=h=>at(Math.sqrt(3)*(h.q+h.r/2),1.5*h.r);
+    // On the lit map a whirlpool is a hollow in the sea, so what is drawn on the water there goes down with it.
+    const sunk=gl && boat.aboard?pools:[];
+    const pos=h=>{
+      const {x,z}=poolAt(h);
+      return at(x,z,-hollowAt(sunk,x,z));
+    };
     const size=view.size;
-    const craft=at(boat.x,boat.z);
+    const craft=at(boat.x,boat.z,-hollowAt(sunk,boat.x,boat.z));
+    down=sunk.length?pickIn(sunk,pos):null;
     const onScreen=p=>p.x>-26 && p.y>-16 && p.x<width+26 && p.y<height+16;
     if (!gl) {
       const eye=at(0,0);
@@ -155,7 +189,8 @@ export function createBoatView() {
           clip.ellipse(craft.x,craft.y-size*.52,size*.79,size*1.18,0,0,tau);
           ctx.clip(clip,'evenodd');
         }
-        drawWater(ctx,pos,weather,s,size,motion?now/1000:0,
+        // (And its whirlpools: glWhirlpools.js.)
+        drawWater(ctx,pos,gl?marked:weather,s,size,motion?now/1000:0,
           (p,m)=>p.x>=-m && p.y>=-m && p.x<=width+m && p.y<=height+m);
         ctx.restore();
       }

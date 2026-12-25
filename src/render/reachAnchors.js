@@ -7,19 +7,21 @@ const V = THREE.Vector3;
 const TAU = Math.PI*2;
 
 // Flat faces with narrow bevels. The two long edges catch the copper
-// eclipse on the left and the cold storm light on the right.
-export function obelisk(anchor, index, random) {
+// eclipse on the left and the cold storm light on the right. `foot`: how far below the sea its edges are carried on.
+export function obelisk(anchor, index, random, foot = -32) {
   const { height, radius, collar, lean, x, z } = anchor;
   const group = new THREE.Group();
   group.position.set(x, SEA, z);
   group.rotation.order = 'ZXY';
   group.rotation.z = -Math.atan(lean);
   group.rotation.y = Math.atan2(-x,-z) + [.38,-.32,-.32][index];
-  const vertices = [], colours = [];
+  const vertices = [], colours = [], parts = [];
   const section = [[-.67,1],[.67,1],[1,.67],[1,-.67],[.67,-1],[-.67,-1],[-1,-.67],[-1,.67]];
   const ring = (y, r) => section.map(([u,v]) => [u*r,y,v*r]);
-  const tri = (a,b,c,hex,light=1) => {
+  // For the map's own paint (glAbyss.js), each corner also says whether it is iron, which side of its face it is on, and how light the face is.
+  const tri = (a,b,c,hex,light=1,sides=[.5,.5,.5],forged=1) => {
     vertices.push(...a,...b,...c);
+    for(const side of sides) parts.push(forged,side,light);
     const colour = new THREE.Color(hex).convertSRGBToLinear().multiplyScalar(light);
     for (let i=0;i<3;i++) colours.push(colour.r,colour.g,colour.b);
   };
@@ -28,18 +30,23 @@ export function obelisk(anchor, index, random) {
   function join(a,b,palette,shade=1) {
     for(let i=0;i<8;i++) {
       const j=(i+1)%8;
-      tri(a[i],a[j],b[i],palette[i],shade*(.67+.52*random()));
-      tri(b[i],b[j],a[j],palette[i],shade*(.67+.52*random()));
+      const forged=Number(palette===iron);
+      tri(a[i],a[j],b[i],palette[i],shade*(.67+.52*random()),[0,1,0],forged);
+      tri(b[i],b[j],a[j],palette[i],shade*(.67+.52*random()),[0,1,1],forged);
     }
   }
   const width = y => radius*(1.-.32*y/height);
-  const base = ring(-32,width(0)), waist = ring(collar,width(collar));
+  const waist = ring(collar,width(collar));
   const crown = ring(height-radius*.5,width(height));
   const breakLine = ring(collar*.5,width(collar*.5));
   for (const [i,corner] of breakLine.entries()) {
     corner[1] += radius*(i%2 ? .69 : -.65);
     corner[0] += radius*.105*(i%3-1);
   }
+  const base = ring(-32,width(0)).map((corner,i) => {
+    const from = breakLine[i], on = (foot-from[1])/(-32-from[1]);
+    return on===1 ? corner : corner.map((v,k) => from[k]+(v-from[k])*on);
+  });
   join(base,breakLine,stone);
   join(breakLine,waist,stone);
   join(waist,crown,stone);
@@ -70,6 +77,7 @@ export function obelisk(anchor, index, random) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
+  geo.setAttribute('part',new THREE.Float32BufferAttribute(parts,3));
   group.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,fog:false})));
 
   // Each seal is scored into the sloping front face.
@@ -92,7 +100,7 @@ export function obelisk(anchor, index, random) {
   }
   group.updateMatrixWorld();
   const hook = group.localToWorld(new V([.62,-.2,-.65][index]*rim,collar,rim));
-  return { group, hook, mark, ember };
+  return { group, hook, mark, ember, rim };
 }
 
 // The chains descend below the near rim. The moving water itself hides
