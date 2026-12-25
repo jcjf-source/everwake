@@ -55,7 +55,8 @@ import { hashCoords } from '../core/hash.js';
 import { BASE_HEX_SIZE } from './camera.js';
 import { terrainHeight, UNKNOWN_HEIGHT, isWaterTerrain, TILT_SQUASH } from './tiltView.js';
 import { COAST_GROUND, COAST_WATER, cragColour, shoreStyle } from './coastStyle.js';
-import { lightTide, reachDepth, reachSheen, reachLift, reachRipple, reachFoam } from './reachTide.js';
+import { lightTide, reachDepth, reachSheen, reachSwell, reachLift, reachRipple, reachFoam } from './reachTide.js';
+import { POOLS, poolShape } from './whirlpool.js';
 import { foamTile, waveTile, seaWaves } from './seaDetail.js';
 import { landLift, landDepth, landShallows } from './landWater.js';
 import { shoreOf, strandAt, strandBeat, strandEdge, strandWash, strandSlope, strandCliff } from './strand.js';
@@ -65,7 +66,7 @@ import {
 } from './tiltRenderer.js';
 import { glClipMatrix } from './glCamera.js';
 import { createSight } from './inSight.js';
-import { colour, extend, lin, merge, Pool, shadowsOf } from './glKit.js';
+import { colour, extend, lin, merge, NOISE, Pool, shadowsOf } from './glKit.js';
 import { createFigures } from './glFigures.js';
 import { createGlBoatWake } from './glBoatWake.js';
 import { boulderGeometry, bouldersAt, sprayGeometry, sprayMaterial } from './rockyShore.js';
@@ -481,12 +482,6 @@ function vnoise(x, y, s) {
 }
 const fbm = (x, y, s) => (vnoise(x, y, s) + 0.5 * vnoise(x * 2.1, y * 2.1, s + 1) + 0.25 * vnoise(x * 4.3, y * 4.3, s + 2)) / 1.75;
 
-const NOISE = `
-  float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-  float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
-  float fbm(vec2 p){ return (vn(p) + 0.5 * vn(p * 2.03 + 7.1) + 0.25 * vn(p * 4.1 + 3.3)) / 1.75; }
-`;
 /** Inside a ruin, what a hex's `aGround.x` says it is: paving, paving within a wall's hex (interiorRuins.js), or the earth the walls stand in. */
 const PAVED = -1;
 const PAVED_PART = -2;
@@ -828,6 +823,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     uHull: { value: new THREE.Vector2() },
     uTide: { value: new THREE.Vector4(0,0,0,0) },
     uFine: { value: 0 }, // whether the water has the sea's waves and foam (seaDetail.js): 0 under a roof, 1 in the Reach, 2 on the land above the stair (landWater.js)
+    uPools: { value: Array.from({ length: POOLS }, () => new THREE.Vector4()) }, // the Reach's whirlpools in view (whirlpool.js): none anywhere else
     uTideWaves: { value: null },
     uTideFoam: { value: null },
     uStrand: { value: 0 }, // whether this land has beaches (strand.js): all of it out of doors
@@ -1051,7 +1047,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     glint: [0.07, 0.4],
     vDecl: `uniform vec4 uKeel; uniform vec4 uTide; uniform float uFine; uniform float uStorm; uniform float uWaterTime;
   attribute float aShoreD; attribute float aDepth; attribute vec2 aShoreDir; attribute float aSea; varying float vShoreD; varying float vDepth; varying vec2 vShoreDir; varying float vSea;
-  attribute vec3 aNear; attribute vec3 aFar; attribute vec3 aStill; attribute vec3 aLights; attribute vec4 aStrand; varying vec3 vNear; varying vec3 vFar; varying vec3 vStill; varying vec3 vLights; varying vec4 vStrand;\n${PLACE_DECL}`,
+  attribute vec3 aNear; attribute vec3 aFar; attribute vec3 aStill; attribute vec3 aLights; attribute vec4 aStrand; varying vec3 vNear; varying vec3 vFar; varying vec3 vStill; varying vec3 vLights; varying vec4 vStrand;\n${poolShape}\n${reachSwell}\n${PLACE_DECL}`,
     vBegin: `vNear = aNear; vFar = aFar; vStill = aStill; vLights = aLights; vShoreD = aShoreD; vDepth = aDepth; vShoreDir = aShoreDir; vSea = aSea; vStrand = aStrand;\n${PLACE}\n${reachLift}\n${landLift}`,
     fDecl: `uniform float uWaterTime; uniform float uStorm; uniform float uWaterQ; uniform vec3 uSunDir; uniform float uDay; uniform float uNight; uniform vec3 uAbsorb; uniform vec3 uSkyCol; uniform vec3 uSunCol;
   uniform vec4 uKeel; uniform vec2 uHull; uniform vec4 uTide; uniform vec2 uPx;
@@ -1342,8 +1338,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   });
   // The water's hexes under the surface: only their sides show, where the water meets fog or the map's edge.
   const waterSideMat = extend(new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.05 }), U, {
-    vDecl: `attribute float aOpen; varying float vOpen;\n${PLACE_DECL}`,
-    vBegin: `vOpen = aOpen;\n${PLACE}`,
+    vDecl: `attribute float aOpen; varying float vOpen;\n${poolShape}\n${PLACE_DECL}`,
+    // (Under a whirlpool they stand clear of the hollow. The slab is scaled, so this is in slabs.)
+    vBegin: `vOpen = aOpen; if (poolPull(instanceMatrix[3].xz).x > 0.1) transformed.y -= 20.0;\n${PLACE}`,
     fDecl: `uniform vec2 uPx; varying float vOpen;\n${PLACE_DECL}\n${BACKDROP}`,
     fColor: 'diffuseColor.rgb *= 0.5;',
     fLast: FOOT('vOpen'),

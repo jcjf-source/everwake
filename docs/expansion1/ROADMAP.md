@@ -75,6 +75,10 @@ The next three passed their unit and browser checks on 24 December 2026. The sea
 - [x] Make [the six seas sail differently](PLAYTEST.md#local-rules): how far patrols hear, how sound carries, how much it rains.
 - [x] Let the Leviathan [surface](PLAYTEST.md#reading-the-water) once after the third chain, and widen its wake as the chains break.
 
+The next one came on 25 December 2026.
+
+- [x] Make the whirlpools and the great vortex hollows in the sea that ships go down into, and paint the vortex's pillars like those behind the pier at Lantern Isle.
+
 ## 5. Island diversity
 
 - [x] Generate 42 destinations beyond Lantern Isle. Land at a mooring, walk on visible hexes, use the expedition deck and return to the same ship.

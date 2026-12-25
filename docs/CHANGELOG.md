@@ -5,6 +5,17 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Whirlpools in the sea (private playtest, 2026-12-25)
+
+These changes are only in the [private playtest](expansion1/PLAYTEST.md#start-here).
+
+- Whirlpools are part of the sea. The water turns, sinks and pours into a real hollow, with the sea's own foam drawn in round it. They used to be a pattern laid on top.
+- Your ship goes down with the water and leans in towards the middle. So do other ships, your course line and the warnings on it.
+- The great vortex is the same water, much larger. The sea breaks on its three pillars and streams away behind them, and the mist turns in with it.
+- The three pillars look as they do in the painting behind the pier at Lantern Isle, and their chains run down into the dark.
+- From the deck, a whirlpool is the colour of the sea with white foam, where it was mint and red.
+- What a whirlpool costs you, and how far out it pulls, is the same.
+
 ### Water you can read (2026-12-24)
 
 - Deep water looks deep. The open sea goes down dark, with a swell that lifts it and whitecaps when the wind is up.

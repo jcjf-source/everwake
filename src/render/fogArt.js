@@ -195,19 +195,22 @@ function cloudBrushes(ctx, air) {
     : fogTones(COUNTRY_LOOKS[country]?.light.mist ?? null, night, FOG_DIM[country] ?? 1);
   // Lay a single colour under the clouds at sea. Overlapping banks blend
   // into a sheet, hiding the straight edges of the last water tiles.
-  let bank = null;
-  if (sea) {
-    const base = tones[0].map((v) => Math.round(v * 0.39)).join(',');
-    bank = softGradient(ctx, `rgba(${base},.91)`, `rgba(${base},0)`);
-    bank.addColorStop(0.34, `rgba(${base},.73)`);
-    bank.addColorStop(0.76, `rgba(${base},.12)`);
-  }
+  const sheet = (tone) => {
+    const base = tone.map((v) => Math.round(v * 0.39)).join(',');
+    const fill = softGradient(ctx, `rgba(${base},.91)`, `rgba(${base},0)`);
+    fill.addColorStop(0.34, `rgba(${base},.73)`);
+    fill.addColorStop(0.76, `rgba(${base},.12)`);
+    return fill;
+  };
+  const bank = sea ? sheet(tones[0]) : null;
+  // Round the eye the mist is drawn in with the water, and has its colour (glAbyss.js).
+  const drawn = sea ? sheet(fogTones([113, 36, 62], night)[0]) : null;
   const art = CLOUDS.map((_, i) => {
     const { x, y, radius, alpha, lit, rim } = cloudProfile(i, tones);
     const fill = softGradient(ctx, `rgba(${lit.join(',')},${alpha})`, `rgba(${rim.join(',')},0)`);
     return { x, y, radius, fill };
   });
-  const style = { country, night, sea, art, bank };
+  const style = { country, night, sea, art, bank, drawn };
   brushes.set(ctx, style);
   return style;
 }
@@ -259,7 +262,7 @@ export function drawFogOverSites(ctx, view, sites, foot, air = null) {
  * @param {import('./gridView.js').GridView} view
  * @param {Array<{q:number,r:number}>} cells
  * @param {(h: {q:number,r:number}) => number} stateAt
- * @param {{ has?: ((h: {q:number,r:number}) => boolean) | null, country?: string | null, night?: number, known?: number, knownCells?: Array<{q:number,r:number}>, radius?: number, atSea?: boolean, showAbyss?: boolean }} [air] what is on the
+ * @param {{ has?: ((h: {q:number,r:number}) => boolean) | null, country?: string | null, night?: number, known?: number, knownCells?: Array<{q:number,r:number}>, radius?: number, atSea?: boolean, showAbyss?: boolean, eyeTurns?: boolean }} [air] what is on the
  *   map (fogFrontier), whose fog it is (the country the wanderer stands in), and how far into the night
  */
 export function drawFogEdge(ctx, view, cells, stateAt, air = {}) {
@@ -269,7 +272,7 @@ export function drawFogEdge(ctx, view, cells, stateAt, air = {}) {
   if (air.known === 0 || (air.known === cells.length && cells.every((h) => inHexGrid(h, air.radius - 1)))) return;
   const { edge, outer } = fogFrontier(cells, stateAt, air.has, air.knownCells);
   if (!edge.length) return;
-  const { art, bank } = cloudBrushes(ctx, air);
+  const { art, bank, drawn } = cloudBrushes(ctx, air);
   const sqrt3 = Math.sqrt(3);
 
   const stamp = (x, y, radius, alpha, q, r, salt) => {
@@ -293,12 +296,15 @@ export function drawFogEdge(ctx, view, cells, stateAt, air = {}) {
       const pad = 5 * s;
       if (view.width && view.height && (x < -pad || y < -pad || x > view.width + pad || y > view.height + pad)) continue;
       const r = s * (2.56 + hashCoords(h.q, h.r, 43) * 1.72);
-      drawSoftDisc(ctx, bank, x, y, r, r * squash);
-      fringe.push({ x, y, h });
+      const out = Math.max(Math.abs(h.q), Math.abs(h.r), Math.abs(h.q + h.r)) - SHATTERED_COAST.abyssRadius;
+      const thick = air.eyeTurns ? Math.min(1, 0.1 + 0.9 * out / 11) : 1;
+      if (thick < 1) drawSoftDisc(ctx, drawn, x, y, r, r * squash, 1 - thick);
+      drawSoftDisc(ctx, bank, x, y, r, r * squash, thick);
+      fringe.push({ x, y, h, thick });
     }
-    for (const { x, y, h } of fringe) {
+    for (const { x, y, h, thick } of fringe) {
       const shift = (k) => (hashCoords(h.q, h.r, k) - 0.5) * s * 2.64;
-      stamp(x + shift(41), y + shift(42), s * (1.56 + 2*hashCoords(h.q, h.r, 33)), 0.18, h.q, h.r, 44);
+      stamp(x + shift(41), y + shift(42), s * (1.56 + 2*hashCoords(h.q, h.r, 33)), 0.18 * thick, h.q, h.r, 44);
     }
     return;
   }

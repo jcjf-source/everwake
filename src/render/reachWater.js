@@ -427,7 +427,7 @@ void main() {
   colour = mix(colour, scatter*.9+white*.10, .55*smoothstep(.25,1.,cover));
   colour = mix(colour,white,foam*(.42+.50*cover));
   #ifdef ON_PASSAGE
-    colour = seaLanes(colour,rippleAt,lace,chop.xy);
+    colour = seaLanes(colour,rippleAt,lace,chop.xy,white);
   #endif
 
   // Roll off intense highlights while preserving their colour, then back to the screen's curve.

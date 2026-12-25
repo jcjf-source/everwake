@@ -3,16 +3,19 @@
 import { Vector4 } from '../vendor/three.module.min.js';
 import { hexDistance } from '../world/hex.js';
 import { MILE } from './keelMotion.js';
+import { REEL, RUSH, poolStream } from './whirlpool.js';
 
 const radius=3.8*MILE;
 const streams=6;
+// Three ridges run in to the throat, down the same spiral as the foam, and turn slowly with it.
+const reel=3*REEL, pace=.78;
 const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 export function poolLevel(dx,dz,spin,time) {
   const r2=(dx*dx+dz*dz)/(radius*radius);
   if(!spin || r2>=1) return 0;
   const r=Math.sqrt(r2);
   const rim=1-smooth((r-.42)/.58);
-  const phase=3*Math.atan2(dz,dx)*spin-7.4*Math.log(Math.max(.1,r))-time*1.55;
+  const phase=3*Math.atan2(dz,dx)*spin+reel*Math.log(Math.max(.1,r))-time*pace;
   return rim*(3.6*Math.sin(phase)*smooth(r/.35)-16*(1-smooth(r/.58)));
 }
 
@@ -54,7 +57,7 @@ const float poolSpan=${radius.toFixed(3)};
 float localCrest(vec2 v, float spin) {
   float r=length(v);
   float angle=atan(v.y,v.x+.00001);
-  float phase=3.*angle*spin-7.4*log(max(.1,r))-clock*1.55;
+  float phase=3.*angle*spin+${reel.toFixed(3)}*log(max(.1,r))-clock*${pace.toFixed(3)};
   return (1.-smoothstep(.42,1.,r))*
     (3.6*sin(phase)*smoothstep(0.,.35,r)-16.*(1.-smoothstep(0.,.58,r)));
 }
@@ -73,27 +76,38 @@ for(int i=0;i<2;i++) {
 }
 `;
 
-// Broken white seams ride the moving surface. Keep the centre of each
-// pool dark, with a copper lip at the dangerous inner ring.
+// The whirlpool is the sea's own water, darker as it goes down, with the sea's own foam drawn in along the ridges
+// and heaped at the lip. `white`: how the foam is lit here.
 export const localFoam=`
 uniform vec4 runs[${streams}];
 uniform vec4 washFront;
-vec3 seaLanes(vec3 colour, vec2 p, vec4 lace, vec2 wind) {
+${poolStream}
+vec3 seaLanes(vec3 colour, vec2 p, vec4 lace, vec2 wind, vec3 white) {
   for(int i=0;i<2;i++) {
     if(pools[i].z==0.) break;
-    vec2 v=(p-pools[i].xy)/poolSpan;
-    if(dot(v,v)>1.) continue;
-    float r=length(v);
-    float theta=atan(v.y,v.x+.0001)*pools[i].z;
-    float phase=theta*3.-7.4*log(max(.08,r))-clock*1.55;
-    float streak=sin(phase+1.4*lace.r+.27*wind.x);
-    float rush=sin(phase*3.+r*25.+3.*lace.g);
-    float ring=1.-smoothstep(.32,1.,r);
-    float foam=smoothstep(.6,1.34,.74*streak+.24*rush+lace.b*.8);
-    vec3 shaft=colour*.35+vec3(.015,.087,.097)*(.6+.4*streak);
-    shaft+=vec3(.8,.092,.019)*exp(-24.*abs(r-.37))*(.36+.47*lace.b);
-    shaft+=foam*vec3(.38,.67,.61);
-    colour=mix(colour,shaft*smoothstep(.08,.37,r),ring);
+    vec2 v=(p-pools[i].xy)*${(Math.sqrt(3)/MILE).toFixed(6)};
+    float r=length(v), rim=r*${(MILE/Math.sqrt(3)/radius).toFixed(6)};
+    if(rim>1.) continue;
+    vec2 run=poolStream(v,pools[i].z,${RUSH.toFixed(2)});
+    float lane=run.x, age=run.y+clock;
+    vec4 wide=texture2D(foamLace,vec2(lane*2.-.006*age,age*.055));
+    vec4 fine=texture2D(foamLace,vec2(lane*6.+.05*wide.b,age*.13+.37));
+    vec4 thread=texture2D(foamLace,vec2(lane*17.+.03*fine.b,age*.31));
+    float ridge=sin(18.849556*lane-${(reel*Math.log(radius/MILE*Math.sqrt(3))).toFixed(4)}-clock*${pace.toFixed(3)});
+    float inside=1.-smoothstep(.45,.97,rim);
+    float lip=r-(2.3+.5*(wide.b-.5));
+    lip=exp(-lip*lip*2.4);
+    float arms=smoothstep(.30,1.15,.40*ridge+.66*wide.b+.34*fine.b);
+    float cover=(.10+.62*arms)*inside+.44*lip*(.30+.70*wide.g);
+    cover=clamp(cover*smoothstep(.35,1.7,r),0.,.76);
+    // Torn into threads: never a sheet of white.
+    float foam=seaFoam(vec4(fine.rg*(.38+.98*thread.rg),fine.ba),cover);
+    float dark=smoothstep(.45,2.5,r);
+    vec3 water=colour*mix(1.,(.42+.75*thread.g+.35*fine.b)*(.72+.28*ridge),inside*.85);
+    // Where it goes over thin, the light comes through it.
+    water+=vec3(.105,.010,.014)*lip*(.25+.75*fine.b);
+    water=mix(water,white*(.62+.5*thread.r),foam*(.42+.50*cover));
+    colour=mix(colour,water*dark,max(inside,.0));
   }
   if(washFront.z>0.) {
     vec2 delta=(p-washFront.xy)/${MILE.toFixed(1)};

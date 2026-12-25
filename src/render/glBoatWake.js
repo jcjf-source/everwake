@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
+import { poolShape } from './whirlpool.js';
 
 /** One draw of small patches lying flat on the water. The depth buffer
  * keeps them behind the hull, rigging and shore, including on a turn. */
@@ -7,18 +8,19 @@ export function createGlBoatWake(scene,shared) {
   geo.setAttribute('position',new THREE.Float32BufferAttribute([-1,0,-1,-1,0,1,1,0,1,1,0,-1],3));
   geo.setIndex([0,1,2,0,2,3]);
   const material=new THREE.ShaderMaterial({
-    uniforms:{uNight:shared.uNight,uStorm:shared.uStorm,uPixel:{value:0}},
+    uniforms:{uNight:shared.uNight,uStorm:shared.uStorm,uPools:shared.uPools,uPixel:{value:0}},
     transparent:true,depthWrite:false,
     vertexShader:`
       attribute vec4 aFoam;
       uniform float uPixel;
       varying vec2 vDisc;
       varying vec2 vSpray;
+      ${poolShape}
       void main() {
         vDisc=position.xz;
         vSpray=aFoam.zw;
         vec2 p=aFoam.xy+vDisc*max(aFoam.z,uPixel);
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(p.x,.016,p.y,1.);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p.x,.016+.03*step(.001,poolPull(p).x)-poolPull(p).x,p.y,1.);
       }`,
     fragmentShader:`
       uniform float uNight;

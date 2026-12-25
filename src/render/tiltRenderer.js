@@ -263,7 +263,7 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
   const night = models !== NO_MODELS && Number.isFinite(frame.turn) ? dayLightAt(frame.turn).night : 0;
   const air = { has: frame.has ?? null, country: frame.player && !frame.inside ? frame.tileAt(frame.player)?.country ?? null : null,
     night, known: known.length, knownCells: known, radius: fog?.radius, atSea: !!frame.boat,
-    showAbyss: !!frame.harbour && !!frame.boat };
+    showAbyss: !!frame.harbour && !!frame.boat, eyeTurns: !!frame.harbour && !!frame.boat && !frame.boat.released };
   if (fog && !frame.inside) {
     ctx.save();
     if (models.sites && frame.poiAt && size >= POI_MIN_SIZE) {
