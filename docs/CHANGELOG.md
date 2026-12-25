@@ -15,6 +15,8 @@ These changes are only in the [private playtest](expansion1/PLAYTEST.md#start-he
 - The three pillars look as they do in the painting behind the pier at Lantern Isle, and their chains run down into the dark.
 - From the deck, a whirlpool is the colour of the sea with white foam, where it was mint and red.
 - What a whirlpool costs you, and how far out it pulls, is the same.
+- The Leviathan swims under the water. You see it through the waves, its lights glow up from below, and land hides it. It glides from mile to mile and the sea breaks ahead of it.
+- The edge of its wash is a line of broken water: warm, or pale green while you run quiet. It is as wide as before.
 
 ### Water you can read (2026-12-24)
 
